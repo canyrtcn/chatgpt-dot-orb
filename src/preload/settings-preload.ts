@@ -6,6 +6,7 @@ import {
 } from '../shared/types';
 
 const settingsApi = {
+  isMac: process.platform === 'darwin',
   getSettings: (): Promise<AppSettings> =>
     ipcRenderer.invoke(IPC_CHANNELS.SETTINGS_GET),
   getAppVersion: (): Promise<string> =>

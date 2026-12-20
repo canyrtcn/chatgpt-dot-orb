@@ -96,8 +96,11 @@ function resolveAvatarUrl(settings: AppSettings): string | null {
 
 function buildSnapshot(): OrbSnapshot {
   const settings = settingsStore.get();
+  const isDynamicIsland =
+    process.platform === 'darwin' && settings.macDynamicIsland;
   const hudVisible =
-    settings.showMiniHud && (appState === 'CONNECTING' || appState === 'IN_CALL');
+    (settings.showMiniHud || isDynamicIsland) &&
+    (appState === 'CONNECTING' || appState === 'IN_CALL');
 
   return {
     language: settings.language,
@@ -108,6 +111,8 @@ function buildSnapshot(): OrbSnapshot {
     statusMessage,
     hudVisible,
     hudSide: orbManager?.getHudSide() ?? 'left',
+    hudMode: orbManager?.getHudMode() ?? (isDynamicIsland ? 'dynamic-island' : 'floating'),
+    notchHeight: orbManager?.getNotchHeight() ?? 34,
     orbSize: settings.orbSize,
     customAvatarUrl: resolveAvatarUrl(settings),
     dotWindowVisible,

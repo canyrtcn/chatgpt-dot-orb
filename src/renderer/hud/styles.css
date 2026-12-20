@@ -43,6 +43,19 @@ body {
   color: #f1f5f9;
 }
 
+.island-top {
+  display: none;
+}
+
+.hud-body {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
 .hud-info {
   display: flex;
   align-items: center;
@@ -166,4 +179,170 @@ body {
 
 .hud-btn-danger:hover:not(:disabled) {
   background: #ef4444;
+}
+
+/* ==================== macOS Dynamic Island Mode ==================== */
+.hud-root[data-mode='dynamic-island'] {
+  align-items: flex-start;
+  justify-content: center;
+  padding: 0 12px 16px;
+}
+
+.hud-root[data-mode='dynamic-island'] .mini-hud {
+  width: 344px;
+  height: auto;
+  padding: 0 14px 12px;
+  border-radius: 0 0 26px 26px;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 4px;
+  background: #000000;
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  border-top: none;
+  box-shadow:
+    0 10px 24px rgba(0, 0, 0, 0.48),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.06);
+  transform-origin: top center;
+  animation: island-expand 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes island-expand {
+  0% {
+    opacity: 0.72;
+    transform: scaleX(0.64) scaleY(0.42);
+  }
+  100% {
+    opacity: 1;
+    transform: scaleX(1) scaleY(1);
+  }
+}
+
+.hud-root[data-mode='dynamic-island'] .island-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: var(--notch-clearance, 34px);
+  width: 100%;
+  flex-shrink: 0;
+}
+
+.island-wing {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 66px;
+  flex-shrink: 0;
+}
+
+.island-wing-right {
+  justify-content: flex-end;
+}
+
+/* Center cutout remains solid pitch-black so the physical MacBook webcam notch blends seamlessly */
+.island-notch-spacer {
+  flex: 1;
+  min-width: 184px;
+  height: 100%;
+}
+
+.island-mini-orb {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: radial-gradient(circle at 32% 30%, #67e8f9 0%, #38bdf8 48%, #1d4ed8 100%);
+  box-shadow: 0 0 8px rgba(56, 189, 248, 0.75);
+}
+
+.hud-root[data-state='IN_CALL'] .island-mini-orb {
+  background: radial-gradient(circle at 32% 30%, #a7f3d0 0%, #10b981 52%, #047857 100%);
+  box-shadow: 0 0 9px rgba(16, 185, 129, 0.85);
+}
+
+.hud-root[data-state='IN_CALL'][data-muted='true'] .island-mini-orb {
+  background: radial-gradient(circle at 32% 30%, #fef08a 0%, #f59e0b 55%, #b45309 100%);
+  box-shadow: 0 0 8px rgba(245, 158, 11, 0.75);
+}
+
+.island-eq {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 12px;
+}
+
+.island-eq i {
+  display: block;
+  width: 2px;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.65);
+  transition: background 0.2s ease, height 0.2s ease;
+}
+
+.hud-root[data-state='IN_CALL']:not([data-muted='true']) .island-eq i {
+  background: #34d399;
+  animation: island-wave 1.15s ease-in-out infinite;
+}
+
+.hud-root[data-state='IN_CALL'][data-speaking='true']:not([data-muted='true']) .island-eq i {
+  background: #38bdf8;
+  animation-duration: 0.65s;
+}
+
+.hud-root[data-state='IN_CALL'][data-muted='true'] .island-eq i {
+  background: rgba(251, 191, 36, 0.55);
+  height: 3px;
+}
+
+.island-eq i:nth-child(2) {
+  animation-delay: 0.16s;
+}
+
+.island-eq i:nth-child(3) {
+  animation-delay: 0.32s;
+}
+
+@keyframes island-wave {
+  0%,
+  100% {
+    height: 4px;
+  }
+  50% {
+    height: 11px;
+  }
+}
+
+.island-timer {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: rgba(248, 250, 252, 0.92);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
+}
+
+.hud-root[data-mode='dynamic-island'] .hud-body {
+  height: 44px;
+  padding-top: 2px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.hud-root[data-mode='dynamic-island'] .hud-dot {
+  display: none;
+}
+
+.hud-root[data-mode='dynamic-island'] .hud-info {
+  padding-left: 2px;
+}
+
+.hud-root[data-mode='dynamic-island'] .hud-btn {
+  width: 32px;
+  height: 32px;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.hud-root[data-mode='dynamic-island'] .hud-btn-danger {
+  background: #ef4444;
+  border-color: rgba(252, 165, 165, 0.35);
 }

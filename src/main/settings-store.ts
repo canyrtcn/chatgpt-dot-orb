@@ -116,6 +116,7 @@ export class SettingsStore {
       orbY: typeof input.orbY === 'number' && Number.isFinite(input.orbY) ? Math.round(input.orbY) : null,
       orbSize,
       showMiniHud: Boolean(input.showMiniHud),
+      macDynamicIsland: Boolean(input.macDynamicIsland),
       alwaysOnTop: Boolean(input.alwaysOnTop),
       alwaysOnTopLevel: topLevel,
       globalShortcut:

@@ -3,16 +3,20 @@ import { BrowserWindow, screen } from 'electron';
 import {
   type AlwaysOnTopLevel,
   type AppSettings,
+  type HudMode,
   type HudSide,
   IPC_CHANNELS,
   type OrbSnapshot,
 } from '../shared/types';
 import {
   clampOrbPosition,
+  computeDynamicIslandBounds,
   computeHudWindowBounds,
   getDefaultOrbPosition,
   HUD_WINDOW_HEIGHT,
   HUD_WINDOW_WIDTH,
+  ISLAND_WINDOW_HEIGHT,
+  ISLAND_WINDOW_WIDTH,
   ORB_WINDOW_SIZE,
   type Point,
   type Rect,
@@ -29,13 +33,15 @@ export class OrbWindowManager {
   private orbAnchor: Point = { x: 100, y: 100 };
   private hudVisible = false;
   private hudSide: HudSide = 'left';
+  private activeHudMode: HudMode = 'floating';
+  private notchHeight = 34;
   private isDragging = false;
   private dragStartCursor: Point = { x: 0, y: 0 };
   private dragStartAnchor: Point = { x: 0, y: 0 };
   private isQuitting = false;
   private latestSnapshot: OrbSnapshot | null = null;
   private lastAppliedOrbPos: Point | null = null;
-  private lastAppliedHudPos: Point | null = null;
+  private lastAppliedHudBounds: Rect | null = null;
 
   constructor(
     private getSettings: () => AppSettings,
@@ -62,6 +68,20 @@ export class OrbWindowManager {
 
   getHudSide(): HudSide {
     return this.hudSide;
+  }
+
+  getHudMode(): HudMode {
+    return this.resolveHudMode(this.getSettings());
+  }
+
+  getNotchHeight(): number {
+    return this.notchHeight;
+  }
+
+  private resolveHudMode(settings: AppSettings): HudMode {
+    return process.platform === 'darwin' && settings.macDynamicIsland
+      ? 'dynamic-island'
+      : 'floating';
   }
 
   create(initialSnapshot: OrbSnapshot): BrowserWindow {
@@ -149,32 +169,56 @@ export class OrbWindowManager {
   }
 
   /**
-   * Lazily creates the Mini HUD window only while CONNECTING / IN_CALL
-   * so idle RAM stays minimal (~25-40 MB saved when not in a call).
+   * Lazily creates the Mini HUD (or macOS Dynamic Island) window only while
+   * CONNECTING / IN_CALL so idle RAM stays minimal (~25-40 MB saved when idle).
    */
   private ensureHudWindow(): BrowserWindow {
     this.clearHudDestroyTimer();
+    const settings = this.getSettings();
+    const targetMode = this.resolveHudMode(settings);
+
     if (this.hudWin && !this.hudWin.isDestroyed()) {
-      return this.hudWin;
+      if (this.activeHudMode === targetMode) {
+        return this.hudWin;
+      }
+      // Mode changed (floating <-> dynamic-island); recreate with exact fixed dimensions
+      this.hudWin.destroy();
+      this.hudWin = null;
+      this.lastAppliedHudBounds = null;
     }
 
-    const settings = this.getSettings();
+    this.activeHudMode = targetMode;
+    const isIsland = targetMode === 'dynamic-island';
     const display = screen.getDisplayNearestPoint(this.orbAnchor);
-    const { bounds, hudSide } = computeHudWindowBounds({
-      orbX: this.orbAnchor.x,
-      orbY: this.orbAnchor.y,
-      workArea: display.workArea,
-    });
-    this.hudSide = hudSide;
+
+    let bounds: Rect;
+    if (isIsland) {
+      const island = computeDynamicIslandBounds({
+        displayBounds: display.bounds,
+        workArea: display.workArea,
+      });
+      this.notchHeight = island.notchHeight;
+      bounds = island.bounds;
+    } else {
+      const floating = computeHudWindowBounds({
+        orbX: this.orbAnchor.x,
+        orbY: this.orbAnchor.y,
+        workArea: display.workArea,
+      });
+      this.hudSide = floating.hudSide;
+      bounds = floating.bounds;
+    }
 
     const hudWin = new BrowserWindow({
       x: bounds.x,
       y: bounds.y,
-      width: HUD_WINDOW_WIDTH,
-      height: HUD_WINDOW_HEIGHT,
+      width: isIsland ? ISLAND_WINDOW_WIDTH : HUD_WINDOW_WIDTH,
+      height: isIsland ? ISLAND_WINDOW_HEIGHT : HUD_WINDOW_HEIGHT,
       transparent: true,
       frame: false,
       resizable: false,
+      movable: !isIsland,
+      enableLargerThanScreen: isIsland,
       thickFrame: false,
       roundedCorners: false,
       maximizable: false,
@@ -182,7 +226,7 @@ export class OrbWindowManager {
       fullscreenable: false,
       skipTaskbar: true,
       hasShadow: false,
-      alwaysOnTop: settings.alwaysOnTop,
+      alwaysOnTop: isIsland ? true : settings.alwaysOnTop,
       backgroundColor: '#00000000',
       title: '',
       icon: this.getAssetPath('icon.png'),
@@ -200,11 +244,19 @@ export class OrbWindowManager {
     hudWin.setMenu(null);
     hudWin.setSkipTaskbar(true);
     hudWin.on('page-title-updated', (e) => e.preventDefault());
-    this.applyAlwaysOnTop(hudWin, settings.alwaysOnTop, settings.alwaysOnTopLevel);
 
-    if (process.platform === 'darwin') {
+    if (isIsland) {
+      // Elevate above the macOS menu bar so the island sits flush over the hardware notch at y = 0
+      hudWin.setAlwaysOnTop(true, 'screen-saver', 1);
       hudWin.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+      hudWin.setBounds(bounds);
+    } else {
+      this.applyAlwaysOnTop(hudWin, settings.alwaysOnTop, settings.alwaysOnTopLevel);
+      if (process.platform === 'darwin') {
+        hudWin.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+      }
     }
+    this.lastAppliedHudBounds = { ...bounds };
 
     hudWin.once('ready-to-show', () => {
       if (hudWin.isDestroyed()) return;
@@ -212,14 +264,21 @@ export class OrbWindowManager {
         hudWin.webContents.send(IPC_CHANNELS.ORB_STATE_UPDATE, {
           ...this.latestSnapshot,
           hudSide: this.hudSide,
+          hudMode: this.activeHudMode,
+          notchHeight: this.notchHeight,
         });
       }
       if (this.hudVisible && this.orbWin?.isVisible()) {
+        if (isIsland) {
+          hudWin.setBounds(bounds);
+        }
         hudWin.setSkipTaskbar(true);
         hudWin.showInactive();
         hudWin.setSkipTaskbar(true);
         hudWin.moveTop();
-        this.orbWin.moveTop();
+        if (!isIsland) {
+          this.orbWin.moveTop();
+        }
       }
     });
 
@@ -231,7 +290,7 @@ export class OrbWindowManager {
 
     hudWin.on('closed', () => {
       this.hudWin = null;
-      this.lastAppliedHudPos = null;
+      this.lastAppliedHudBounds = null;
     });
 
     void hudWin.loadFile(path.join(__dirname, '../renderer/hud/index.html'));
@@ -304,11 +363,20 @@ export class OrbWindowManager {
   applySettings(settings: AppSettings): void {
     const orbWin = this.getWindow();
     const hudWin = this.getHudWindow();
+    const targetMode = this.resolveHudMode(settings);
     if (orbWin) {
       this.applyAlwaysOnTop(orbWin, settings.alwaysOnTop, settings.alwaysOnTopLevel);
     }
     if (hudWin) {
-      this.applyAlwaysOnTop(hudWin, settings.alwaysOnTop, settings.alwaysOnTopLevel);
+      if (this.activeHudMode !== targetMode) {
+        hudWin.destroy();
+        this.hudWin = null;
+        this.lastAppliedHudBounds = null;
+      } else if (targetMode === 'dynamic-island') {
+        hudWin.setAlwaysOnTop(true, 'screen-saver', 1);
+      } else {
+        this.applyAlwaysOnTop(hudWin, settings.alwaysOnTop, settings.alwaysOnTopLevel);
+      }
     }
     this.positionWindows();
   }
@@ -378,7 +446,7 @@ export class OrbWindowManager {
     });
 
     if (this.hudVisible && this.getHudWindow()) {
-      this.positionHudOnly(activeDisplay.workArea);
+      this.positionHudOnly(activeDisplay.bounds, activeDisplay.workArea);
     }
   }
 
@@ -406,6 +474,8 @@ export class OrbWindowManager {
     const enriched: OrbSnapshot = {
       ...snapshot,
       hudSide: this.hudSide,
+      hudMode: this.resolveHudMode(this.getSettings()),
+      notchHeight: this.notchHeight,
     };
 
     if (orbWin && !orbWin.webContents.isLoadingMainFrame()) {
@@ -414,8 +484,14 @@ export class OrbWindowManager {
 
     if (this.hudVisible && orbWin?.isVisible()) {
       const hudWin = this.ensureHudWindow();
+      const hudPayload: OrbSnapshot = {
+        ...enriched,
+        hudSide: this.hudSide,
+        hudMode: this.activeHudMode,
+        notchHeight: this.notchHeight,
+      };
       if (!hudWin.webContents.isLoadingMainFrame()) {
-        hudWin.webContents.send(IPC_CHANNELS.ORB_STATE_UPDATE, enriched);
+        hudWin.webContents.send(IPC_CHANNELS.ORB_STATE_UPDATE, hudPayload);
         this.showHud();
       }
     } else {
@@ -429,11 +505,17 @@ export class OrbWindowManager {
     const hudWin = this.getHudWindow();
     if (!hudWin) return;
     if (!hudWin.isVisible()) {
+      if (this.activeHudMode === 'dynamic-island' && this.lastAppliedHudBounds) {
+        hudWin.setAlwaysOnTop(true, 'screen-saver', 1);
+        hudWin.setBounds(this.lastAppliedHudBounds);
+      }
       hudWin.setSkipTaskbar(true);
       hudWin.showInactive();
       hudWin.setSkipTaskbar(true);
       hudWin.moveTop();
-      this.getWindow()?.moveTop();
+      if (this.activeHudMode !== 'dynamic-island') {
+        this.getWindow()?.moveTop();
+      }
     }
   }
 
@@ -463,33 +545,38 @@ export class OrbWindowManager {
     }
 
     if (this.getHudWindow()) {
-      this.positionHudOnly(display.workArea);
+      this.positionHudOnly(display.bounds, display.workArea);
     }
   }
 
-  private positionHudOnly(workArea: Rect): void {
+  private positionHudOnly(displayBounds: Rect, workArea: Rect): void {
     const hudWin = this.getHudWindow();
     if (!hudWin) return;
 
-    const { bounds, hudSide } = computeHudWindowBounds({
-      orbX: this.orbAnchor.x,
-      orbY: this.orbAnchor.y,
-      workArea,
-    });
-    this.hudSide = hudSide;
+    let bounds: Rect;
+    if (this.activeHudMode === 'dynamic-island') {
+      const island = computeDynamicIslandBounds({ displayBounds, workArea });
+      this.notchHeight = island.notchHeight;
+      bounds = island.bounds;
+    } else {
+      const floating = computeHudWindowBounds({
+        orbX: this.orbAnchor.x,
+        orbY: this.orbAnchor.y,
+        workArea,
+      });
+      this.hudSide = floating.hudSide;
+      bounds = floating.bounds;
+    }
 
     if (
-      !this.lastAppliedHudPos ||
-      this.lastAppliedHudPos.x !== bounds.x ||
-      this.lastAppliedHudPos.y !== bounds.y
+      !this.lastAppliedHudBounds ||
+      this.lastAppliedHudBounds.x !== bounds.x ||
+      this.lastAppliedHudBounds.y !== bounds.y ||
+      this.lastAppliedHudBounds.width !== bounds.width ||
+      this.lastAppliedHudBounds.height !== bounds.height
     ) {
-      this.lastAppliedHudPos = { x: bounds.x, y: bounds.y };
-      hudWin.setBounds({
-        x: bounds.x,
-        y: bounds.y,
-        width: HUD_WINDOW_WIDTH,
-        height: HUD_WINDOW_HEIGHT,
-      });
+      this.lastAppliedHudBounds = { ...bounds };
+      hudWin.setBounds(bounds);
     }
   }
 }

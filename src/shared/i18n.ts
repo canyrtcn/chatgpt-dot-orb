@@ -92,6 +92,8 @@ export interface Translations {
   settingsBtnDefault: string;
   settingsShowMiniHud: string;
   settingsShowMiniHudHint: string;
+  settingsMacDynamicIsland: string;
+  settingsMacDynamicIslandHint: string;
   settingsLanguage: string;
   settingsLanguageHint: string;
   settingsSectionBehavior: string;
@@ -230,6 +232,8 @@ const EN: Translations = {
   settingsBtnDefault: 'Default',
   settingsShowMiniHud: 'Show Mini HUD During Calls',
   settingsShowMiniHudHint: 'Compact bar with timer, mute, chat toggle, and hang-up',
+  settingsMacDynamicIsland: 'Dynamic Island Mode (macOS)',
+  settingsMacDynamicIslandHint: 'Open active call controls in a top-center notch island when clicking Dot',
   settingsLanguage: 'Language',
   settingsLanguageHint: 'Interface language (also available in the tray menu)',
   settingsSectionBehavior: 'Behavior & System',
@@ -370,6 +374,8 @@ const TR: Translations = {
   settingsBtnDefault: 'Varsayılan',
   settingsShowMiniHud: 'Arama Sırasında Mini HUD Göster',
   settingsShowMiniHudHint: 'Bağlanırken ve görüşmede sessize alma, süre ve kapatma çubuğu',
+  settingsMacDynamicIsland: 'Dinamik Ada Modu (macOS)',
+  settingsMacDynamicIslandHint: "Dot'a tıklandığında arama kontrollerini ekranın üst çentik alanında açar",
   settingsLanguage: 'Dil',
   settingsLanguageHint: 'Arayüz dili (sistem tepsisi menüsünden de değiştirilebilir)',
   settingsSectionBehavior: 'Davranış ve Sistem',
@@ -510,6 +516,8 @@ const ZH: Translations = {
   settingsBtnDefault: '默认',
   settingsShowMiniHud: '通话时显示迷你控制栏',
   settingsShowMiniHudHint: '显示通话时长、静音、聊天窗口和挂断按钮',
+  settingsMacDynamicIsland: '灵动岛模式 (macOS)',
+  settingsMacDynamicIslandHint: '点击 Dot 时在屏幕顶部刘海区域以灵动岛形式展开通话控制',
   settingsLanguage: '语言',
   settingsLanguageHint: '界面语言（也可在系统托盘菜单中切换）',
   settingsSectionBehavior: '行为与系统',
@@ -649,6 +657,8 @@ const ES: Translations = {
   settingsBtnDefault: 'Predeterminado',
   settingsShowMiniHud: 'Mostrar Mini HUD durante llamadas',
   settingsShowMiniHudHint: 'Barra compacta con tiempo, silencio, chat y colgar',
+  settingsMacDynamicIsland: 'Modo Dynamic Island (macOS)',
+  settingsMacDynamicIslandHint: 'Abre los controles de llamada en la isla superior del notch al pulsar Dot',
   settingsLanguage: 'Idioma',
   settingsLanguageHint: 'Idioma de la interfaz (también disponible en la bandeja)',
   settingsSectionBehavior: 'Comportamiento y sistema',
@@ -789,6 +799,8 @@ const FR: Translations = {
   settingsBtnDefault: 'Par défaut',
   settingsShowMiniHud: 'Afficher le Mini HUD en appel',
   settingsShowMiniHudHint: 'Barre compacte avec durée, micro, fenêtre Dot et raccrocher',
+  settingsMacDynamicIsland: 'Mode Dynamic Island (macOS)',
+  settingsMacDynamicIslandHint: 'Ouvre les contrôles d’appel dans l’îlot supérieur de l’encoche en cliquant sur Dot',
   settingsLanguage: 'Langue',
   settingsLanguageHint: 'Langue de l’interface (aussi accessible via la barre système)',
   settingsSectionBehavior: 'Comportement et système',

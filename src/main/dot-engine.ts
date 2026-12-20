@@ -21,7 +21,11 @@ import {
   isTrustedChatGptOrigin,
   isVerificationUrl,
 } from '../shared/url-rules';
-import { computeDotPopoverBounds, type Point } from './geometry';
+import {
+  computeDotPopoverBelowIslandBounds,
+  computeDotPopoverBounds,
+  type Point,
+} from './geometry';
 
 export const DOT_SESSION_PARTITION = 'persist:chatgpt-dot';
 
@@ -287,13 +291,22 @@ export class DotEngineManager {
     this.openedForAuth = false;
     const settings = this.getSettings();
     const display = screen.getDisplayNearestPoint(orbAnchor);
-    const bounds = computeDotPopoverBounds({
-      orbAnchorX: orbAnchor.x,
-      orbAnchorY: orbAnchor.y,
-      popoverWidth: settings.dotWindowSize.width,
-      popoverHeight: settings.dotWindowSize.height,
-      workArea: display.workArea,
-    });
+    const useIslandAnchor =
+      process.platform === 'darwin' && settings.macDynamicIsland;
+    const bounds = useIslandAnchor
+      ? computeDotPopoverBelowIslandBounds({
+          displayBounds: display.bounds,
+          workArea: display.workArea,
+          popoverWidth: settings.dotWindowSize.width,
+          popoverHeight: settings.dotWindowSize.height,
+        })
+      : computeDotPopoverBounds({
+          orbAnchorX: orbAnchor.x,
+          orbAnchorY: orbAnchor.y,
+          popoverWidth: settings.dotWindowSize.width,
+          popoverHeight: settings.dotWindowSize.height,
+          workArea: display.workArea,
+        });
     win.setBounds(bounds);
     win.show();
     win.focus();

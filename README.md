@@ -41,6 +41,7 @@ Instead of switching to a browser tab or keeping a full desktop window open, the
 | **Frameless Floating Orb** | Hardware-accelerated, transparent vector-rimmed orb representing `IDLE`, `CONNECTING`, `IN_CALL`, `MUTED`, and `AUTH_REQUIRED` states. |
 | **Adaptive Voice Reactivity** | Uses a 32-bit floating-point audio meter with automatic ambient noise-floor calibration so normal conversational speech smoothly scales the orb. Active only during unmuted calls (zero idle microphone or CPU usage). |
 | **Contextual Mini HUD** | Lazily created only during calls and automatically positioned to the left or right of the orb based on screen bounds; provides a live call timer, microphone mute toggle, chat popover, and hang-up control, then destroys itself on idle to release memory. |
+| **macOS Dynamic Island Mode** | Optional macOS-only setting (off by default) that opens active call controls in a top-center notch-aware Dynamic Island above the menu bar, keeping the hardware camera cutout unobstructed. |
 | **Precision Drag & Click** | Uses a `5 px` drag threshold across multi-monitor and high-DPI displays and persists the orb's last screen coordinates. |
 | **Custom Visual Assets** | Supports custom `.gif`, `.webp`, `.png`, and `.svg` replacements directly from Preferences or the system tray menu. |
 | **Resilient DOM Fallback** | If OpenAI updates the ChatGPT Dot web interface, the embedded Dot window surfaces beside the orb automatically; optional custom CSS selector overrides and a live DOM diagnostics inspector are included in Preferences. |

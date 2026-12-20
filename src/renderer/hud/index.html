@@ -11,17 +11,34 @@
     <link rel="stylesheet" href="./styles.css" />
   </head>
   <body>
-    <main id="hud-root" class="hud-root" data-state="IDLE">
-      <section class="mini-hud" aria-label="Görüşme Kontrolleri">
-        <div class="hud-info">
-          <span class="hud-dot" aria-hidden="true"></span>
-          <div class="hud-text-col">
-            <span id="hud-label" class="hud-label">ChatGPT Dot</span>
-            <span id="hud-timer" class="hud-timer">Bağlanıyor...</span>
+    <main id="hud-root" class="hud-root" data-state="IDLE" data-mode="floating">
+      <section class="mini-hud" aria-label="Call Controls">
+        <!-- macOS Dynamic Island top wing strip (strictly hidden in floating HUD mode) -->
+        <div class="island-top" aria-hidden="true">
+          <div class="island-wing island-wing-left">
+            <span class="island-mini-orb"></span>
+            <span class="island-eq">
+              <i></i>
+              <i></i>
+              <i></i>
+            </span>
+          </div>
+          <div class="island-notch-spacer"></div>
+          <div class="island-wing island-wing-right">
+            <span id="island-timer" class="island-timer">00:00</span>
           </div>
         </div>
 
-        <div class="hud-actions">
+        <div class="hud-body">
+          <div class="hud-info">
+            <span class="hud-dot" aria-hidden="true"></span>
+            <div class="hud-text-col">
+              <span id="hud-label" class="hud-label">ChatGPT Dot</span>
+              <span id="hud-timer" class="hud-timer">Connecting...</span>
+            </div>
+          </div>
+
+          <div class="hud-actions">
           <button
             id="hud-mute"
             class="hud-btn"
@@ -102,6 +119,7 @@
               <line x1="22" y1="2" x2="2" y2="22" />
             </svg>
           </button>
+          </div>
         </div>
       </section>
     </main>

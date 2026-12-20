@@ -19,6 +19,8 @@ export interface Point {
 export const ORB_WINDOW_SIZE = 116;
 export const HUD_WINDOW_WIDTH = 262;
 export const HUD_WINDOW_HEIGHT = 80;
+export const ISLAND_WINDOW_WIDTH = 368;
+export const ISLAND_WINDOW_HEIGHT = 116;
 // Slightly overlaps empty transparent outer padding (-14px) so the visible HUD pill
 // sits ~25px from the orb edge: snug and cohesive without crowding the glow aura.
 export const HUD_GAP = -14;
@@ -105,6 +107,65 @@ export function computeHudWindowBounds(params: {
       width: HUD_WINDOW_WIDTH,
       height: HUD_WINDOW_HEIGHT,
     },
+  };
+}
+
+/**
+ * Computes screen bounds for the macOS Dynamic Island overlay anchored
+ * flush to the top-center of the display (directly over the MacBook notch).
+ */
+export function computeDynamicIslandBounds(params: {
+  displayBounds: Rect;
+  workArea: Rect;
+}): { bounds: Rect; notchHeight: number } {
+  const rawTopInset = Math.max(0, params.workArea.y - params.displayBounds.y);
+  // MacBook notched displays report ~37-38px top inset; standard macOS menu bar is ~24-25px.
+  const notchHeight = Math.max(28, Math.min(44, rawTopInset || 34));
+  const x = Math.round(
+    params.displayBounds.x + (params.displayBounds.width - ISLAND_WINDOW_WIDTH) / 2,
+  );
+  const y = Math.round(params.displayBounds.y);
+
+  return {
+    notchHeight,
+    bounds: {
+      x,
+      y,
+      width: ISLAND_WINDOW_WIDTH,
+      height: ISLAND_WINDOW_HEIGHT,
+    },
+  };
+}
+
+/**
+ * Places the Dot Engine chat popover neatly centered underneath the macOS
+ * Dynamic Island without overflowing the active display's workArea.
+ */
+export function computeDotPopoverBelowIslandBounds(params: {
+  displayBounds: Rect;
+  workArea: Rect;
+  popoverWidth: number;
+  popoverHeight: number;
+}): Rect {
+  const width = Math.min(params.popoverWidth, Math.max(420, params.workArea.width - 32));
+  const height = Math.min(params.popoverHeight, Math.max(480, params.workArea.height - 96));
+
+  const candidateX = Math.round(params.displayBounds.x + (params.displayBounds.width - width) / 2);
+  const candidateY = Math.round(params.displayBounds.y + ISLAND_WINDOW_HEIGHT - 8);
+
+  const clamped = clampPointToRect(
+    candidateX,
+    candidateY,
+    width,
+    height,
+    params.workArea,
+  );
+
+  return {
+    x: clamped.x,
+    y: clamped.y,
+    width: Math.round(width),
+    height: Math.round(height),
   };
 }
 

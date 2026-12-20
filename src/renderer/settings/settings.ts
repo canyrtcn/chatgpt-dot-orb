@@ -10,6 +10,7 @@ import type {
 } from '../../shared/types';
 
 interface DotSettingsBridge {
+  isMac: boolean;
   getSettings: () => Promise<AppSettings>;
   getAppVersion: () => Promise<string>;
   updateSettings: (patch: Partial<AppSettings>) => Promise<AppSettings>;
@@ -39,6 +40,8 @@ const avatarPreviewImg = document.getElementById('avatar-preview-img') as HTMLIm
 const btnPickAvatar = document.getElementById('btn-pick-avatar') as HTMLButtonElement;
 const btnResetAvatar = document.getElementById('btn-reset-avatar') as HTMLButtonElement;
 const showMiniHudInput = document.getElementById('show-mini-hud') as HTMLInputElement;
+const macDynamicIslandRow = document.getElementById('row-mac-dynamic-island') as HTMLElement;
+const macDynamicIslandInput = document.getElementById('mac-dynamic-island') as HTMLInputElement;
 const alwaysOnTopInput = document.getElementById('always-on-top') as HTMLInputElement;
 const topLevelSelect = document.getElementById('top-level') as HTMLSelectElement;
 const globalShortcutInput = document.getElementById('global-shortcut') as HTMLInputElement;
@@ -122,6 +125,7 @@ function populateForm(settings: AppSettings): void {
   }
 
   showMiniHudInput.checked = settings.showMiniHud;
+  macDynamicIslandInput.checked = settings.macDynamicIsland;
   alwaysOnTopInput.checked = settings.alwaysOnTop;
   topLevelSelect.value = settings.alwaysOnTopLevel;
   topLevelSelect.disabled = !settings.alwaysOnTop;
@@ -169,6 +173,10 @@ btnResetAvatar.addEventListener('click', async () => {
 
 showMiniHudInput.addEventListener('change', () => {
   void savePatch({ showMiniHud: showMiniHudInput.checked });
+});
+
+macDynamicIslandInput.addEventListener('change', () => {
+  void savePatch({ macDynamicIsland: macDynamicIslandInput.checked });
 });
 
 alwaysOnTopInput.addEventListener('change', () => {
@@ -272,6 +280,8 @@ btnToggleLicense.addEventListener('click', () => {
 });
 
 async function init(): Promise<void> {
+  // Strictly show Dynamic Island option on macOS only
+  macDynamicIslandRow.hidden = !window.dotSettings.isMac;
   window.dotSettings.onSettingsUpdated(populateForm);
   const [initial, version] = await Promise.all([
     window.dotSettings.getSettings(),

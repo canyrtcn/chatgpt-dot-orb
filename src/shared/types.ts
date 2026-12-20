@@ -11,6 +11,8 @@ export type AlwaysOnTopLevel = 'normal' | 'floating' | 'screen-saver';
 
 export type HudSide = 'left' | 'right';
 
+export type HudMode = 'floating' | 'dynamic-island';
+
 export interface CustomSelectors {
   startCall: string;
   endCall: string;
@@ -24,6 +26,7 @@ export interface AppSettings {
   orbY: number | null;
   orbSize: number;
   showMiniHud: boolean;
+  macDynamicIsland: boolean;
   alwaysOnTop: boolean;
   alwaysOnTopLevel: AlwaysOnTopLevel;
   globalShortcut: string;
@@ -45,6 +48,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   orbY: null,
   orbSize: 68,
   showMiniHud: true,
+  macDynamicIsland: false,
   alwaysOnTop: true,
   alwaysOnTopLevel: 'floating',
   globalShortcut: 'CommandOrControl+Shift+D',
@@ -74,6 +78,8 @@ export interface OrbSnapshot {
   statusMessage: string;
   hudVisible: boolean;
   hudSide: HudSide;
+  hudMode: HudMode;
+  notchHeight: number;
   orbSize: number;
   customAvatarUrl: string | null;
   dotWindowVisible: boolean;

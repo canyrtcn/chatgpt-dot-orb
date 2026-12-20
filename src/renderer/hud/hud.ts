@@ -24,6 +24,7 @@ const rootEl = document.getElementById('hud-root') as HTMLElement;
 const hudSectionEl = document.querySelector('.mini-hud') as HTMLElement;
 const hudLabelEl = document.getElementById('hud-label') as HTMLElement;
 const hudTimerEl = document.getElementById('hud-timer') as HTMLElement;
+const islandTimerEl = document.getElementById('island-timer') as HTMLElement | null;
 const hudMuteBtn = document.getElementById('hud-mute') as HTMLButtonElement;
 const hudChatBtn = document.getElementById('hud-chat') as HTMLButtonElement;
 const hudEndBtn = document.getElementById('hud-end') as HTMLButtonElement;
@@ -44,13 +45,15 @@ function formatDuration(ms: number): string {
 function updateCallTimer(): void {
   if (!currentSnapshot) return;
   const tr = getTranslations(currentSnapshot.language);
+  const isIsland = currentSnapshot.hudMode === 'dynamic-island';
   if (currentSnapshot.state === 'CONNECTING') {
     hudLabelEl.textContent = tr.hudLabelApp;
     hudTimerEl.textContent = tr.hudConnecting;
+    if (islandTimerEl) islandTimerEl.textContent = '•••';
     return;
   }
   if (currentSnapshot.state === 'IN_CALL') {
-    hudLabelEl.textContent = currentSnapshot.muted
+    const statusText = currentSnapshot.muted
       ? tr.statusMuted
       : currentSnapshot.speaking
         ? tr.statusDotSpeaking
@@ -58,7 +61,18 @@ function updateCallTimer(): void {
     const elapsed = currentSnapshot.callStartedAt
       ? Date.now() - currentSnapshot.callStartedAt
       : 0;
-    hudTimerEl.textContent = formatDuration(elapsed);
+    const clock = formatDuration(elapsed);
+
+    if (isIsland) {
+      hudLabelEl.textContent = tr.hudLabelApp;
+      hudTimerEl.textContent = statusText;
+    } else {
+      hudLabelEl.textContent = statusText;
+      hudTimerEl.textContent = clock;
+    }
+    if (islandTimerEl) {
+      islandTimerEl.textContent = clock;
+    }
   }
 }
 
@@ -82,6 +96,9 @@ function renderSnapshot(snapshot: OrbSnapshot): void {
   rootEl.dataset.state = snapshot.state;
   rootEl.dataset.muted = String(snapshot.muted);
   rootEl.dataset.speaking = String(snapshot.speaking);
+  rootEl.dataset.mode = snapshot.hudMode ?? 'floating';
+  const notchPx = Math.max(28, Math.min(44, snapshot.notchHeight || 34));
+  rootEl.style.setProperty('--notch-clearance', `${notchPx}px`);
   hudSectionEl?.setAttribute('aria-label', tr.hudAriaControls);
 
   hudMuteBtn.classList.toggle('is-muted', snapshot.muted);
