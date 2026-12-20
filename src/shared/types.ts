@@ -13,6 +13,8 @@ export type HudSide = 'left' | 'right';
 
 export type HudMode = 'floating' | 'dynamic-island';
 
+export type IdleAnimationMode = 'gentle' | 'hover-only';
+
 export interface CustomSelectors {
   startCall: string;
   endCall: string;
@@ -27,6 +29,8 @@ export interface AppSettings {
   orbSize: number;
   showMiniHud: boolean;
   macDynamicIsland: boolean;
+  idleAnimationMode: IdleAnimationMode;
+  idleSleepMinutes: number;
   alwaysOnTop: boolean;
   alwaysOnTopLevel: AlwaysOnTopLevel;
   globalShortcut: string;
@@ -49,6 +53,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   orbSize: 68,
   showMiniHud: true,
   macDynamicIsland: false,
+  idleAnimationMode: 'gentle',
+  idleSleepMinutes: 0,
   alwaysOnTop: true,
   alwaysOnTopLevel: 'floating',
   globalShortcut: 'CommandOrControl+Shift+D',
@@ -80,6 +86,7 @@ export interface OrbSnapshot {
   hudSide: HudSide;
   hudMode: HudMode;
   notchHeight: number;
+  idleAnimationMode: IdleAnimationMode;
   orbSize: number;
   customAvatarUrl: string | null;
   dotWindowVisible: boolean;
@@ -146,6 +153,7 @@ export const IPC_CHANNELS = {
   DOT_EXECUTE_COMMAND: 'dot:execute-command',
   DOT_COMMAND_RESPONSE: 'dot:command-response',
   DOT_UPDATE_SELECTORS: 'dot:update-selectors',
+  DOT_SET_IDLE_MODE: 'dot:set-idle-mode',
 
   // Settings Renderer <-> Main
   SETTINGS_GET: 'settings:get',

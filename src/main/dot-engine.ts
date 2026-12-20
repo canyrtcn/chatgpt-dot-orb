@@ -53,6 +53,9 @@ export class DotEngineManager {
   private audibleTimer: ReturnType<typeof setInterval> | null = null;
   private lastAudible = false;
   private latestReport: DotDomReport | null = null;
+  private powerMode: 'active' | 'idle' = 'active';
+  private hadCallSinceLoad = false;
+  private recycling = false;
 
   constructor(
     private getSettings: () => AppSettings,
@@ -93,6 +96,14 @@ export class DotEngineManager {
     return this.latestReport;
   }
 
+  hasPostCallBloat(): boolean {
+    return this.hadCallSinceLoad && Boolean(this.win && !this.win.isDestroyed());
+  }
+
+  markCallActivity(): void {
+    this.hadCallSinceLoad = true;
+  }
+
   private configureSession(): Electron.Session {
     const dotSession = session.fromPartition(DOT_SESSION_PARTITION);
     if (this.sessionConfigured) {
@@ -118,11 +129,19 @@ export class DotEngineManager {
     dotSession.setPermissionRequestHandler(
       (webContents, permission, callback, details) => {
         const origin = details.requestingUrl || webContents.getURL();
-        if (allowedPermissions.has(permission) && isTrustedChatGptOrigin(origin)) {
-          callback(true);
+        if (!allowedPermissions.has(permission) || !isTrustedChatGptOrigin(origin)) {
+          callback(false);
           return;
         }
-        callback(false);
+        // Voice-only client: deny pure camera/video capture requests to avoid spawning webcam capture buffers
+        if (permission === 'media') {
+          const mediaTypes = (details as { mediaTypes?: string[] }).mediaTypes;
+          if (Array.isArray(mediaTypes) && mediaTypes.includes('video') && !mediaTypes.includes('audio')) {
+            callback(false);
+            return;
+          }
+        }
+        callback(true);
       },
     );
 
@@ -151,7 +170,7 @@ export class DotEngineManager {
       minWidth: 420,
       minHeight: 480,
       show: false,
-      paintWhenInitiallyHidden: true,
+      paintWhenInitiallyHidden: false,
       skipTaskbar: true,
       title: 'ChatGPT Dot',
       icon: this.getAssetPath('icon.png'),
@@ -164,7 +183,7 @@ export class DotEngineManager {
         nodeIntegration: false,
         sandbox: true,
         backgroundThrottling: false,
-        spellcheck: true,
+        spellcheck: false,
       },
     });
 
@@ -204,6 +223,7 @@ export class DotEngineManager {
 
     win.webContents.on('did-finish-load', () => {
       this.syncCustomSelectors();
+      this.syncPowerModeToRenderer();
       this.checkPostAuthRedirect(win.webContents.getURL());
     });
 
@@ -278,8 +298,66 @@ export class DotEngineManager {
     );
   }
 
+  /**
+   * Switches the hidden Dot renderer between low-power idle throttling (lets Windows
+   * Efficiency Mode & Chromium suspend background timers) and full-speed active mode
+   * before/during voice calls so audio & WebRTC never stutter.
+   */
+  setPowerMode(mode: 'active' | 'idle'): void {
+    this.powerMode = mode;
+    if (!this.win || this.win.isDestroyed()) return;
+    this.win.webContents.setBackgroundThrottling(mode === 'idle');
+    this.syncPowerModeToRenderer();
+  }
+
+  private syncPowerModeToRenderer(): void {
+    if (!this.win || this.win.isDestroyed()) return;
+    this.win.webContents.send(IPC_CHANNELS.DOT_SET_IDLE_MODE, this.powerMode === 'idle');
+  }
+
+  /**
+   * Optional Idle Memory Saver: unloads the hidden Dot window after inactivity
+   * while keeping persistent OpenAI login cookies intact in persist:chatgpt-dot.
+   */
+  hibernate(): void {
+    if (!this.win || this.win.isDestroyed() || this.win.isVisible()) return;
+    this.stopAudiblePolling();
+    this.rejectAllPending('HIBERNATED');
+    const win = this.win;
+    this.win = null;
+    this.loadedOnce = false;
+    this.hadCallSinceLoad = false;
+    this.latestReport = null;
+    win.destroy();
+  }
+
+  /**
+   * Post-Call Warm Recycle: after a voice call finishes and the hidden Dot window
+   * stays unused, silently replaces the hidden window with a clean fresh preload of
+   * targetUrl. This frees lingering LiveKit/WebRTC buffers, WebGL textures, and extra
+   * cross-origin sub-renderers (~100-120 MB & 3-4 processes) while keeping the next
+   * one-click call instant.
+   */
+  async warmRecycle(): Promise<void> {
+    if (this.recycling || !this.hadCallSinceLoad) return;
+    if (!this.win || this.win.isDestroyed() || this.win.isVisible()) return;
+    this.recycling = true;
+    try {
+      this.hibernate();
+      await new Promise<void>((r) => setTimeout(r, 350));
+      if (this.isQuitting || this.win || this.hadCallSinceLoad) return;
+      if (this.getSettings().preloadEngineOnStartup) {
+        this.powerMode = 'active';
+        await this.ensureLoaded(true);
+      }
+    } finally {
+      this.recycling = false;
+    }
+  }
+
   showForAuth(): void {
     const win = this.ensureWindow();
+    this.setPowerMode('active');
     this.openedForAuth = true;
     win.center();
     win.show();
@@ -288,6 +366,7 @@ export class DotEngineManager {
 
   showAsPopoverNearOrb(orbAnchor: Point): void {
     const win = this.ensureWindow();
+    this.setPowerMode('active');
     this.openedForAuth = false;
     const settings = this.getSettings();
     const display = screen.getDisplayNearestPoint(orbAnchor);
@@ -341,8 +420,13 @@ export class DotEngineManager {
     action: 'START_CALL' | 'END_CALL' | 'TOGGLE_MUTE' | 'DIAGNOSE',
     timeoutMs = 5000,
   ): Promise<DotCommandResult> {
+    if (action === 'START_CALL') {
+      this.hadCallSinceLoad = true;
+    }
+    this.setPowerMode('active');
     await this.ensureLoaded();
     const win = this.ensureWindow();
+    this.setPowerMode('active');
     if (win.isDestroyed()) {
       return { ok: false, action, reason: 'WINDOW_DESTROYED' };
     }
@@ -400,6 +484,7 @@ export class DotEngineManager {
     this.latestReport = report;
 
     if (report.inCall) {
+      this.hadCallSinceLoad = true;
       this.startAudiblePolling();
     } else {
       this.stopAudiblePolling();

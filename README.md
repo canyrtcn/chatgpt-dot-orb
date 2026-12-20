@@ -38,7 +38,8 @@ Instead of switching to a browser tab or keeping a full desktop window open, the
 | Capability | Description |
 | :--- | :--- |
 | **Tray-Only Footprint** | Runs exclusively in the system tray (hidden from the Windows taskbar and macOS Dock) with full menu access from both the tray icon and orb context menu. |
-| **Frameless Floating Orb** | Hardware-accelerated, transparent vector-rimmed orb representing `IDLE`, `CONNECTING`, `IN_CALL`, `MUTED`, and `AUTH_REQUIRED` states. |
+| **Frameless Floating Orb** | Hardware-accelerated, transparent vector-rimmed orb representing `IDLE`, `CONNECTING`, `IN_CALL`, `MUTED`, and `AUTH_REQUIRED` states with a seamless continuous plasma angle and ultra-low idle GPU footprint (`< 0.4%` CPU in default gentle mode, `0%` in optional hover-only mode). |
+| **Low-Footprint Power Management** | Automatically throttles the hidden Dot session while idle, recycles post-call WebRTC/WebGL memory after calls without losing instant one-click startup, and offers an optional Idle Memory Saver (`5 min` / `15 min`) in Preferences. |
 | **Adaptive Voice Reactivity** | Uses a 32-bit floating-point audio meter with automatic ambient noise-floor calibration so normal conversational speech smoothly scales the orb. Active only during unmuted calls (zero idle microphone or CPU usage). |
 | **Contextual Mini HUD** | Lazily created only during calls and automatically positioned to the left or right of the orb based on screen bounds; provides a live call timer, microphone mute toggle, chat popover, and hang-up control, then destroys itself on idle to release memory. |
 | **macOS Dynamic Island Mode** | Optional macOS-only setting (off by default) that opens active call controls in a top-center notch-aware Dynamic Island above the menu bar, keeping the hardware camera cutout unobstructed. |

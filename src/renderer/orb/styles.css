@@ -40,7 +40,7 @@ body {
   transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.orb:hover:not(.dragging) {
+.orb.is-hovered:not(.dragging) {
   transform: scale(1.055);
 }
 
@@ -62,10 +62,13 @@ body {
   border-radius: 50%;
   transform: scale(var(--voice-scale));
   transition: transform 65ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.stage[data-state='IN_CALL'] .orb-visual {
   will-change: transform;
 }
 
-/* Soft radial aura with zero CSS filter:blur (saves GPU rasterization while idle) */
+/* Soft radial aura with zero CSS filter:blur (static lush glow in IDLE; breathes only during calls) */
 .orb-aura {
   position: absolute;
   inset: -14px;
@@ -77,12 +80,12 @@ body {
     rgba(34, 211, 238, 0.08) 60%,
     rgba(34, 211, 238, 0) 74%
   );
-  opacity: calc(0.68 + var(--voice-energy) * 0.32);
-  animation: auraBreathe 4.6s ease-in-out infinite;
+  opacity: calc(0.72 + var(--voice-energy) * 0.28);
   pointer-events: none;
 }
 
 .orb-ripple {
+  display: none;
   position: absolute;
   inset: 0;
   width: 100%;
@@ -99,9 +102,6 @@ body {
   height: 100%;
   border-radius: 50%;
   overflow: hidden;
-  /* Crisp antialiasing on circular clip across Windows DPI scaling factors */
-  clip-path: circle(50% at 50% 50%);
-  transform: translateZ(0);
   background: radial-gradient(
     circle at 32% 28%,
     #1c2548 0%,
@@ -114,65 +114,58 @@ body {
     inset 0 -8px 18px rgba(4, 7, 20, 0.72);
 }
 
-/* Velvety Gaussian-stop radial gradients without expensive filter:blur repaints */
+/* Single pre-composited multi-gradient plasma layer with deep 3D spherical glass vignette (zero mix-blend-mode GPU readback) */
 .orb-plasma {
   position: absolute;
   inset: -14%;
-  opacity: 0.96;
-  animation: plasmaRotate 14s linear infinite;
-  will-change: transform;
-}
-
-.blob {
-  position: absolute;
   border-radius: 50%;
-  mix-blend-mode: screen;
+  opacity: 0.94;
+  background:
+    radial-gradient(
+      circle at 50% 50%,
+      rgba(168, 85, 247, 0.56) 0%,
+      rgba(139, 92, 246, 0.28) 22%,
+      rgba(168, 85, 247, 0) 46%
+    ),
+    radial-gradient(
+      circle at 60% 60%,
+      rgba(56, 225, 248, 0.84) 0%,
+      rgba(34, 211, 238, 0.42) 22%,
+      rgba(34, 211, 238, 0.08) 44%,
+      rgba(34, 211, 238, 0) 60%
+    ),
+    radial-gradient(
+      circle at 38% 38%,
+      rgba(115, 118, 248, 0.88) 0%,
+      rgba(99, 102, 241, 0.46) 24%,
+      rgba(99, 102, 241, 0.1) 46%,
+      rgba(99, 102, 241, 0) 62%
+    );
 }
 
-.blob-a {
-  width: 78%;
-  height: 78%;
-  top: 2%;
-  left: 0%;
+/* Deep spherical glass edge vignette matching the original 3D obsidian depth */
+.orb-core::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
   background: radial-gradient(
-    circle,
-    rgba(99, 102, 241, 0.95) 0%,
-    rgba(99, 102, 241, 0.58) 32%,
-    rgba(99, 102, 241, 0.16) 58%,
-    rgba(99, 102, 241, 0) 76%
+    circle at 46% 42%,
+    rgba(6, 10, 24, 0) 36%,
+    rgba(6, 10, 24, 0.48) 72%,
+    rgba(4, 7, 18, 0.86) 100%
   );
-  animation: blobDriftA 6s ease-in-out infinite alternate;
+  z-index: 1;
+  pointer-events: none;
 }
 
-.blob-b {
-  width: 76%;
-  height: 76%;
-  bottom: 0%;
-  right: 0%;
-  background: radial-gradient(
-    circle,
-    rgba(34, 211, 238, 0.92) 0%,
-    rgba(34, 211, 238, 0.52) 34%,
-    rgba(34, 211, 238, 0.14) 58%,
-    rgba(34, 211, 238, 0) 76%
-  );
-  animation: blobDriftB 6.8s ease-in-out infinite alternate;
+/* Legacy individual blob nodes collapsed into the single GPU layer above */
+.blob {
+  display: none;
 }
 
-.blob-c {
-  width: 66%;
-  height: 66%;
-  top: 20%;
-  left: 20%;
-  background: radial-gradient(
-    circle,
-    rgba(168, 85, 247, 0.84) 0%,
-    rgba(168, 85, 247, 0.42) 36%,
-    rgba(168, 85, 247, 0.1) 60%,
-    rgba(168, 85, 247, 0) 76%
-  );
-  opacity: 0.85;
-  animation: blobPulse 4.4s ease-in-out infinite;
+.orb.is-hovered:not(.dragging) .orb-plasma {
+  will-change: transform;
 }
 
 .orb-custom-avatar {
@@ -206,6 +199,7 @@ body {
     rgba(255, 255, 255, 0.03) 100%
   );
   transform: rotate(-22deg);
+  z-index: 2;
   pointer-events: none;
 }
 
@@ -221,6 +215,7 @@ body {
 }
 
 .orb-spinner {
+  display: none;
   position: absolute;
   inset: -1px;
   width: calc(100% + 2px);
@@ -265,17 +260,21 @@ body {
 }
 
 .stage[data-state='CONNECTING'] .orb-spinner {
+  display: block;
   opacity: 1;
   animation: spin 1.05s linear infinite;
+  will-change: transform;
 }
 
 .stage[data-state='CONNECTING'] .orb-ripple-1 {
+  display: block;
   color: rgba(56, 189, 248, 0.65);
   animation: rippleExpand 1.7s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+  will-change: transform, opacity;
 }
 
 .stage[data-state='CONNECTING'] .orb-plasma {
-  animation-duration: 3.6s;
+  will-change: transform;
 }
 
 .stage[data-state='IN_CALL'] .orb-aura {
@@ -289,34 +288,29 @@ body {
   animation: auraBreathe 2.3s ease-in-out infinite;
 }
 
-.stage[data-state='IN_CALL'] .blob-a {
-  background: radial-gradient(
-    circle,
-    rgba(16, 185, 129, 0.96) 0%,
-    rgba(16, 185, 129, 0.58) 34%,
-    rgba(16, 185, 129, 0.16) 58%,
-    rgba(16, 185, 129, 0) 76%
-  );
-}
-
-.stage[data-state='IN_CALL'] .blob-b {
-  background: radial-gradient(
-    circle,
-    rgba(56, 189, 248, 0.92) 0%,
-    rgba(56, 189, 248, 0.52) 34%,
-    rgba(56, 189, 248, 0.14) 58%,
-    rgba(56, 189, 248, 0) 76%
-  );
-}
-
-.stage[data-state='IN_CALL'] .blob-c {
-  background: radial-gradient(
-    circle,
-    rgba(52, 211, 153, 0.86) 0%,
-    rgba(52, 211, 153, 0.44) 36%,
-    rgba(52, 211, 153, 0.12) 60%,
-    rgba(52, 211, 153, 0) 76%
-  );
+.stage[data-state='IN_CALL'] .orb-plasma {
+  background:
+    radial-gradient(
+      circle at 50% 50%,
+      rgba(167, 243, 208, 0.58) 0%,
+      rgba(52, 211, 153, 0.34) 24%,
+      rgba(52, 211, 153, 0) 48%
+    ),
+    radial-gradient(
+      circle at 60% 60%,
+      rgba(56, 189, 248, 0.88) 0%,
+      rgba(56, 189, 248, 0.44) 24%,
+      rgba(56, 189, 248, 0.08) 46%,
+      rgba(56, 189, 248, 0) 62%
+    ),
+    radial-gradient(
+      circle at 38% 38%,
+      rgba(16, 185, 129, 0.9) 0%,
+      rgba(16, 185, 129, 0.48) 26%,
+      rgba(16, 185, 129, 0.1) 48%,
+      rgba(16, 185, 129, 0) 64%
+    );
+  will-change: transform;
 }
 
 .stage[data-state='IN_CALL'] .orb-rim-svg {
@@ -324,27 +318,30 @@ body {
 }
 
 .stage[data-state='IN_CALL'] .orb-ripple-1 {
+  display: block;
   color: rgba(52, 211, 153, 0.48);
   animation: rippleExpand 2.5s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+  will-change: transform, opacity;
 }
 
 .stage[data-state='IN_CALL'][data-speaking='true'] .orb-aura {
   opacity: 1;
   animation: speakingGlow 0.78s ease-in-out infinite alternate;
-}
-
-.stage[data-state='IN_CALL'][data-speaking='true'] .orb-plasma {
-  animation-duration: 2.8s;
+  will-change: transform, opacity;
 }
 
 .stage[data-state='IN_CALL'][data-speaking='true'] .orb-ripple-1 {
+  display: block;
   color: rgba(52, 211, 153, 0.78);
   animation: rippleExpand 1.15s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+  will-change: transform, opacity;
 }
 
 .stage[data-state='IN_CALL'][data-speaking='true'] .orb-ripple-2 {
+  display: block;
   color: rgba(56, 189, 248, 0.64);
   animation: rippleExpand 1.15s cubic-bezier(0.16, 1, 0.3, 1) 0.52s infinite;
+  will-change: transform, opacity;
 }
 
 .stage[data-state='IN_CALL'][data-muted='true'] .orb-aura {
@@ -416,45 +413,6 @@ body {
   100% {
     transform: scale(1.12);
     opacity: 1;
-  }
-}
-
-@keyframes plasmaRotate {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-@keyframes blobDriftA {
-  0% {
-    transform: translate(-5%, -4%) scale(0.96);
-  }
-  100% {
-    transform: translate(14%, 10%) scale(1.1);
-  }
-}
-
-@keyframes blobDriftB {
-  0% {
-    transform: translate(5%, 4%) scale(1.05);
-  }
-  100% {
-    transform: translate(-12%, -10%) scale(0.93);
-  }
-}
-
-@keyframes blobPulse {
-  0%,
-  100% {
-    transform: scale(0.9);
-    opacity: 0.72;
-  }
-  50% {
-    transform: scale(1.12);
-    opacity: 0.98;
   }
 }
 

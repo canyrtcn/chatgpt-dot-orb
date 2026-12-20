@@ -5,6 +5,7 @@ import {
   type AppSettings,
   DEFAULT_SETTINGS,
   type AlwaysOnTopLevel,
+  type IdleAnimationMode,
 } from '../shared/types';
 import { DEFAULT_LANGUAGE, isSupportedLanguage } from '../shared/i18n';
 
@@ -13,6 +14,13 @@ const ALLOWED_TOP_LEVELS = new Set<AlwaysOnTopLevel>([
   'floating',
   'screen-saver',
 ]);
+
+const ALLOWED_IDLE_ANIMATIONS = new Set<IdleAnimationMode>([
+  'gentle',
+  'hover-only',
+]);
+
+const ALLOWED_IDLE_SLEEP_MINUTES = new Set([0, 5, 15]);
 
 export class SettingsStore {
   private readonly filePath: string;
@@ -110,6 +118,17 @@ export class SettingsStore {
         ? input.customAvatarPath
         : null;
 
+    const idleAnimationMode: IdleAnimationMode = ALLOWED_IDLE_ANIMATIONS.has(
+      input.idleAnimationMode,
+    )
+      ? input.idleAnimationMode
+      : DEFAULT_SETTINGS.idleAnimationMode;
+
+    const rawSleep = Number(input.idleSleepMinutes);
+    const idleSleepMinutes = ALLOWED_IDLE_SLEEP_MINUTES.has(rawSleep)
+      ? rawSleep
+      : DEFAULT_SETTINGS.idleSleepMinutes;
+
     return {
       language,
       orbX: typeof input.orbX === 'number' && Number.isFinite(input.orbX) ? Math.round(input.orbX) : null,
@@ -117,6 +136,8 @@ export class SettingsStore {
       orbSize,
       showMiniHud: Boolean(input.showMiniHud),
       macDynamicIsland: Boolean(input.macDynamicIsland),
+      idleAnimationMode,
+      idleSleepMinutes,
       alwaysOnTop: Boolean(input.alwaysOnTop),
       alwaysOnTopLevel: topLevel,
       globalShortcut:

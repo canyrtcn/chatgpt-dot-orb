@@ -92,6 +92,17 @@
               <span class="slider"></span>
             </label>
           </div>
+
+          <div class="row">
+            <div class="row-text">
+              <label for="idle-animation" data-i18n="settingsIdleAnimation">Idle Orb Animation</label>
+              <span class="hint" data-i18n="settingsIdleAnimationHint">Choose between gentle living motion or lowest-CPU hover-only mode when idle</span>
+            </div>
+            <select id="idle-animation" class="input select">
+              <option value="gentle" data-i18n="settingsIdleAnimGentle">Gentle — Living Orb (Default)</option>
+              <option value="hover-only" data-i18n="settingsIdleAnimHoverOnly">Hover &amp; Calls Only (Lowest CPU)</option>
+            </select>
+          </div>
         </section>
 
         <!-- Behavior & System -->
@@ -159,6 +170,18 @@
               <input id="preload-engine" type="checkbox" />
               <span class="slider"></span>
             </label>
+          </div>
+
+          <div class="row">
+            <div class="row-text">
+              <label for="idle-sleep" data-i18n="settingsIdleSleep">Idle Memory Saver</label>
+              <span class="hint" data-i18n="settingsIdleSleepHint">Unload hidden ChatGPT Dot page after inactivity to free RAM (reloads on next click)</span>
+            </div>
+            <select id="idle-sleep" class="input select">
+              <option value="0" data-i18n="settingsIdleSleepOff">Off — Instant Calls (Default)</option>
+              <option value="5" data-i18n="settingsIdleSleep5">After 5 minutes</option>
+              <option value="15" data-i18n="settingsIdleSleep15">After 15 minutes</option>
+            </select>
           </div>
 
           <div class="row">

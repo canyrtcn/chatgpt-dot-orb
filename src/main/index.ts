@@ -8,6 +8,7 @@ import {
   ipcMain,
   Menu,
   nativeImage,
+  powerMonitor,
   session,
   shell,
   Tray,
@@ -32,11 +33,16 @@ import { SettingsStore } from './settings-store';
 import { SettingsWindowManager } from './settings-window';
 import { AppUpdaterManager } from './updater';
 
-// Keep background audio & WebRTC timers alive while the Dot Engine window is hidden.
-// Avoid capping V8 old-space size so ChatGPT's React/LiveKit voice runtime never stalls in GC.
-app.commandLine.appendSwitch('disable-renderer-backgrounding');
-app.commandLine.appendSwitch('disable-background-timer-throttling');
+// Allow WebRTC voice playback without gesture prompts while keeping Chromium lean:
+// Disable unused background subsystems (Cast/MediaRouter, Translate, Autofill, component updates)
+// and rely on dynamic per-window setBackgroundThrottling(false) ONLY during active calls so
+// Windows Efficiency Mode / EcoQoS can reduce idle CPU & RAM automatically.
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
+app.commandLine.appendSwitch(
+  'disable-features',
+  'MediaRouter,HardwareMediaKeyHandling,AutofillServerCommunication,Translate',
+);
+app.commandLine.appendSwitch('disable-component-update');
 
 const singleInstanceLock = app.requestSingleInstanceLock();
 if (!singleInstanceLock) {
@@ -62,6 +68,9 @@ let avatarVersion = Date.now();
 let connectingGuardTimer: ReturnType<typeof setTimeout> | null = null;
 let startupPreloadTimer: ReturnType<typeof setTimeout> | null = null;
 let startupUpdateTimer: ReturnType<typeof setTimeout> | null = null;
+let dotIdlePowerTimer: ReturnType<typeof setTimeout> | null = null;
+let dotPostCallRecycleTimer: ReturnType<typeof setTimeout> | null = null;
+let dotHibernateTimer: ReturnType<typeof setTimeout> | null = null;
 let registeredShortcut: string | null = null;
 let dotWindowVisible = false;
 
@@ -113,6 +122,7 @@ function buildSnapshot(): OrbSnapshot {
     hudSide: orbManager?.getHudSide() ?? 'left',
     hudMode: orbManager?.getHudMode() ?? (isDynamicIsland ? 'dynamic-island' : 'floating'),
     notchHeight: orbManager?.getNotchHeight() ?? 34,
+    idleAnimationMode: settings.idleAnimationMode,
     orbSize: settings.orbSize,
     customAvatarUrl: resolveAvatarUrl(settings),
     dotWindowVisible,
@@ -129,6 +139,70 @@ function clearConnectingGuard(): void {
   if (connectingGuardTimer) {
     clearTimeout(connectingGuardTimer);
     connectingGuardTimer = null;
+  }
+}
+
+function clearPowerTimers(): void {
+  if (dotIdlePowerTimer) {
+    clearTimeout(dotIdlePowerTimer);
+    dotIdlePowerTimer = null;
+  }
+  if (dotPostCallRecycleTimer) {
+    clearTimeout(dotPostCallRecycleTimer);
+    dotPostCallRecycleTimer = null;
+  }
+  if (dotHibernateTimer) {
+    clearTimeout(dotHibernateTimer);
+    dotHibernateTimer = null;
+  }
+}
+
+function syncDotPowerState(): void {
+  if (!dotEngine || !settingsStore) return;
+  clearPowerTimers();
+
+  const shouldStayActive =
+    appState === 'CONNECTING' ||
+    appState === 'IN_CALL' ||
+    appState === 'AUTH_REQUIRED' ||
+    dotWindowVisible;
+
+  if (shouldStayActive) {
+    dotEngine.setPowerMode('active');
+    return;
+  }
+
+  // After settling into hidden IDLE, throttle the hidden Dot renderer (0% idle CPU, instant wake on click)
+  dotIdlePowerTimer = setTimeout(() => {
+    dotIdlePowerTimer = null;
+    if (appState === 'IDLE' && !dotWindowVisible) {
+      dotEngine.setPowerMode('idle');
+    }
+  }, 3000);
+
+  // Post-Call Warm Recycle: 45s after a call ends (while Dot window remains hidden),
+  // silently refresh the hidden Dot window so lingering WebRTC/LiveKit sub-renderers
+  // and WebGL textures are freed while keeping the next click instant.
+  if (dotEngine.hasPostCallBloat()) {
+    dotPostCallRecycleTimer = setTimeout(() => {
+      dotPostCallRecycleTimer = null;
+      if (appState === 'IDLE' && !dotWindowVisible) {
+        void dotEngine.warmRecycle().then(() => {
+          syncDotPowerState();
+        });
+      }
+    }, 45_000);
+  }
+
+  // Optional Idle Memory Saver (disabled by default: 0 minutes = always instant calls)
+  const sleepMinutes = settingsStore.get().idleSleepMinutes;
+  if (sleepMinutes > 0) {
+    dotHibernateTimer = setTimeout(() => {
+      dotHibernateTimer = null;
+      if (appState === 'IDLE' && !dotWindowVisible) {
+        dotEngine.hibernate();
+      }
+    }, sleepMinutes * 60_000);
   }
 }
 
@@ -152,6 +226,7 @@ function setState(
     isSpeaking = false;
   }
 
+  syncDotPowerState();
   broadcastState();
 }
 
@@ -366,6 +441,9 @@ function applySettingsUpdate(patch: Partial<AppSettings>): AppSettings {
   }
   if (prev.targetUrl !== next.targetUrl) {
     void dotEngine.ensureLoaded(true);
+  }
+  if (prev.idleSleepMinutes !== next.idleSleepMinutes) {
+    syncDotPowerState();
   }
 
   settingsWindow.broadcastSettings(next);
@@ -606,6 +684,7 @@ function setupIpcHandlers(): void {
 
 function quitApp(): void {
   clearConnectingGuard();
+  clearPowerTimers();
   if (startupPreloadTimer) {
     clearTimeout(startupPreloadTimer);
     startupPreloadTimer = null;
@@ -626,6 +705,7 @@ app.on('second-instance', () => {
 
 app.on('before-quit', () => {
   clearConnectingGuard();
+  clearPowerTimers();
   if (startupPreloadTimer) {
     clearTimeout(startupPreloadTimer);
     startupPreloadTimer = null;
@@ -679,6 +759,7 @@ app.whenReady().then(async () => {
       },
       onVisibilityChange: (visible) => {
         dotWindowVisible = visible;
+        syncDotPowerState();
         broadcastState();
       },
       onWindowSizeChange: (width, height) => {
@@ -724,7 +805,9 @@ app.whenReady().then(async () => {
     orbWin.once('ready-to-show', () => {
       startupPreloadTimer = setTimeout(() => {
         startupPreloadTimer = null;
-        void dotEngine.ensureLoaded();
+        void dotEngine.ensureLoaded().then(() => {
+          syncDotPowerState();
+        });
       }, 1100);
     });
   }
@@ -735,4 +818,16 @@ app.whenReady().then(async () => {
       void updater.checkForUpdates(false);
     }, 10000);
   }
+
+  // Drop immediately into lowest power mode when user locks the screen or suspends PC
+  powerMonitor.on('lock-screen', () => {
+    if (appState === 'IDLE' && !dotWindowVisible) {
+      dotEngine.setPowerMode('idle');
+    }
+  });
+  powerMonitor.on('suspend', () => {
+    if (appState === 'IDLE' && !dotWindowVisible) {
+      dotEngine.setPowerMode('idle');
+    }
+  });
 });

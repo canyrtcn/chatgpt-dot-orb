@@ -24,6 +24,8 @@ let customSelectors: CustomSelectors = {
 
 let reportTimer: ReturnType<typeof setTimeout> | null = null;
 let heartbeatTimer: ReturnType<typeof setTimeout> | null = null;
+let domObserver: MutationObserver | null = null;
+let idlePaused = false;
 let lastReportSignature = '';
 let lastReportedInCall = false;
 
@@ -203,12 +205,54 @@ function inspectDomState(): DotDomReport {
 }
 
 function scheduleHeartbeat(): void {
-  if (heartbeatTimer) clearTimeout(heartbeatTimer);
-  const intervalMs = lastReportedInCall ? 1500 : 5000;
+  if (heartbeatTimer) {
+    clearTimeout(heartbeatTimer);
+    heartbeatTimer = null;
+  }
+  if (idlePaused && !lastReportedInCall) return;
+  const intervalMs = lastReportedInCall ? 1800 : 5000;
   heartbeatTimer = setTimeout(() => {
     emitDomReport(false);
     scheduleHeartbeat();
   }, intervalMs);
+}
+
+function attachDomObserver(): void {
+  if (domObserver || !document.documentElement) return;
+  domObserver = new MutationObserver(() => {
+    scheduleReport(320);
+  });
+  domObserver.observe(document.documentElement, {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    attributeFilter: ['aria-label', 'aria-pressed', 'data-testid', 'disabled'],
+  });
+}
+
+function detachDomObserver(): void {
+  if (domObserver) {
+    domObserver.disconnect();
+    domObserver = null;
+  }
+  if (reportTimer) {
+    clearTimeout(reportTimer);
+    reportTimer = null;
+  }
+  if (heartbeatTimer) {
+    clearTimeout(heartbeatTimer);
+    heartbeatTimer = null;
+  }
+}
+
+function applyIdleMode(paused: boolean): void {
+  idlePaused = paused;
+  if (paused && !lastReportedInCall) {
+    detachDomObserver();
+  } else {
+    attachDomObserver();
+    scheduleHeartbeat();
+  }
 }
 
 function emitDomReport(force = false): void {
@@ -274,6 +318,9 @@ function sleep(ms: number): Promise<void> {
 async function handleCommand(
   action: 'START_CALL' | 'END_CALL' | 'TOGGLE_MUTE' | 'DIAGNOSE',
 ): Promise<DotCommandResult> {
+  if (action === 'START_CALL' || action === 'TOGGLE_MUTE') {
+    applyIdleMode(false);
+  }
   if (action === 'DIAGNOSE') {
     const report = inspectDomState();
     const buttons: DetectedButtonSummary[] = collectVisibleButtons()
@@ -375,6 +422,13 @@ ipcRenderer.on(
 );
 
 ipcRenderer.on(
+  IPC_CHANNELS.DOT_SET_IDLE_MODE,
+  (_event, paused: boolean) => {
+    applyIdleMode(Boolean(paused));
+  },
+);
+
+ipcRenderer.on(
   IPC_CHANNELS.DOT_EXECUTE_COMMAND,
   async (
     _event,
@@ -403,21 +457,13 @@ ipcRenderer.on(
 );
 
 function startObserving(): void {
-  const observer = new MutationObserver(() => {
-    scheduleReport(320);
+  attachDomObserver();
+  window.addEventListener('popstate', () => {
+    if (!idlePaused) scheduleReport(220);
   });
-
-  if (document.documentElement) {
-    observer.observe(document.documentElement, {
-      childList: true,
-      subtree: true,
-      attributes: true,
-      attributeFilter: ['aria-label', 'aria-pressed', 'data-testid', 'disabled'],
-    });
-  }
-
-  window.addEventListener('popstate', () => scheduleReport(220));
-  window.addEventListener('hashchange', () => scheduleReport(220));
+  window.addEventListener('hashchange', () => {
+    if (!idlePaused) scheduleReport(220);
+  });
   emitDomReport(true);
   scheduleHeartbeat();
 }

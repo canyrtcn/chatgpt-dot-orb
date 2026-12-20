@@ -94,6 +94,15 @@ export interface Translations {
   settingsShowMiniHudHint: string;
   settingsMacDynamicIsland: string;
   settingsMacDynamicIslandHint: string;
+  settingsIdleAnimation: string;
+  settingsIdleAnimationHint: string;
+  settingsIdleAnimGentle: string;
+  settingsIdleAnimHoverOnly: string;
+  settingsIdleSleep: string;
+  settingsIdleSleepHint: string;
+  settingsIdleSleepOff: string;
+  settingsIdleSleep5: string;
+  settingsIdleSleep15: string;
   settingsLanguage: string;
   settingsLanguageHint: string;
   settingsSectionBehavior: string;
@@ -234,6 +243,15 @@ const EN: Translations = {
   settingsShowMiniHudHint: 'Compact bar with timer, mute, chat toggle, and hang-up',
   settingsMacDynamicIsland: 'Dynamic Island Mode (macOS)',
   settingsMacDynamicIslandHint: 'Open active call controls in a top-center notch island when clicking Dot',
+  settingsIdleAnimation: 'Idle Orb Animation',
+  settingsIdleAnimationHint: 'Choose between gentle living motion or lowest-CPU hover-only mode when idle',
+  settingsIdleAnimGentle: 'Gentle — Living Orb (Default)',
+  settingsIdleAnimHoverOnly: 'Hover & Calls Only (Lowest CPU)',
+  settingsIdleSleep: 'Idle Memory Saver',
+  settingsIdleSleepHint: 'Unload hidden ChatGPT Dot page after inactivity to free RAM (reloads on next click)',
+  settingsIdleSleepOff: 'Off — Instant Calls (Default)',
+  settingsIdleSleep5: 'After 5 minutes',
+  settingsIdleSleep15: 'After 15 minutes',
   settingsLanguage: 'Language',
   settingsLanguageHint: 'Interface language (also available in the tray menu)',
   settingsSectionBehavior: 'Behavior & System',
@@ -376,6 +394,15 @@ const TR: Translations = {
   settingsShowMiniHudHint: 'Bağlanırken ve görüşmede sessize alma, süre ve kapatma çubuğu',
   settingsMacDynamicIsland: 'Dinamik Ada Modu (macOS)',
   settingsMacDynamicIslandHint: "Dot'a tıklandığında arama kontrollerini ekranın üst çentik alanında açar",
+  settingsIdleAnimation: 'Boşta Küre Animasyonu',
+  settingsIdleAnimationHint: 'Boşta hafif canlı hareket veya en düşük CPU için yalnızca fare üzerindeyken animasyon',
+  settingsIdleAnimGentle: 'Yumuşak — Canlı Küre (Varsayılan)',
+  settingsIdleAnimHoverOnly: 'Sadece Fare Üzerinde ve Aramada (En Düşük CPU)',
+  settingsIdleSleep: 'Boşta Bellek Tasarrufu',
+  settingsIdleSleepHint: 'Hareketsiz kalınca gizli Dot sayfasını uyutup RAM boşaltır (sonraki tıkta yeniden yükler)',
+  settingsIdleSleepOff: 'Kapalı — Anında Arama (Varsayılan)',
+  settingsIdleSleep5: '5 dakika sonra',
+  settingsIdleSleep15: '15 dakika sonra',
   settingsLanguage: 'Dil',
   settingsLanguageHint: 'Arayüz dili (sistem tepsisi menüsünden de değiştirilebilir)',
   settingsSectionBehavior: 'Davranış ve Sistem',
@@ -518,6 +545,15 @@ const ZH: Translations = {
   settingsShowMiniHudHint: '显示通话时长、静音、聊天窗口和挂断按钮',
   settingsMacDynamicIsland: '灵动岛模式 (macOS)',
   settingsMacDynamicIslandHint: '点击 Dot 时在屏幕顶部刘海区域以灵动岛形式展开通话控制',
+  settingsIdleAnimation: '空闲悬浮球动画',
+  settingsIdleAnimationHint: '空闲时选择柔和微动，或仅在悬停和通话时开启动画以降低 CPU 占用',
+  settingsIdleAnimGentle: '柔和微动（默认）',
+  settingsIdleAnimHoverOnly: '仅悬停与通话时（最低 CPU）',
+  settingsIdleSleep: '空闲内存节省',
+  settingsIdleSleepHint: '无操作一段时间后休眠隐藏的 Dot 页面以释放内存（下次点击自动唤醒）',
+  settingsIdleSleepOff: '关闭 — 一键秒连（默认）',
+  settingsIdleSleep5: '5 分钟后',
+  settingsIdleSleep15: '15 分钟后',
   settingsLanguage: '语言',
   settingsLanguageHint: '界面语言（也可在系统托盘菜单中切换）',
   settingsSectionBehavior: '行为与系统',
@@ -659,6 +695,15 @@ const ES: Translations = {
   settingsShowMiniHudHint: 'Barra compacta con tiempo, silencio, chat y colgar',
   settingsMacDynamicIsland: 'Modo Dynamic Island (macOS)',
   settingsMacDynamicIslandHint: 'Abre los controles de llamada en la isla superior del notch al pulsar Dot',
+  settingsIdleAnimation: 'Animación del orbe en reposo',
+  settingsIdleAnimationHint: 'Elige movimiento suave continuo o animación solo al pasar el ratón para mínimo CPU',
+  settingsIdleAnimGentle: 'Suave — Orbe vivo (Predeterminado)',
+  settingsIdleAnimHoverOnly: 'Solo al pasar el ratón y en llamada (Mínimo CPU)',
+  settingsIdleSleep: 'Ahorro de memoria en reposo',
+  settingsIdleSleepHint: 'Suspende la página oculta de Dot tras inactividad para liberar RAM',
+  settingsIdleSleepOff: 'Desactivado — Llamada instantánea (Predeterminado)',
+  settingsIdleSleep5: 'Tras 5 minutos',
+  settingsIdleSleep15: 'Tras 15 minutos',
   settingsLanguage: 'Idioma',
   settingsLanguageHint: 'Idioma de la interfaz (también disponible en la bandeja)',
   settingsSectionBehavior: 'Comportamiento y sistema',
@@ -801,6 +846,15 @@ const FR: Translations = {
   settingsShowMiniHudHint: 'Barre compacte avec durée, micro, fenêtre Dot et raccrocher',
   settingsMacDynamicIsland: 'Mode Dynamic Island (macOS)',
   settingsMacDynamicIslandHint: 'Ouvre les contrôles d’appel dans l’îlot supérieur de l’encoche en cliquant sur Dot',
+  settingsIdleAnimation: 'Animation de l’orbe au repos',
+  settingsIdleAnimationHint: 'Mouvement doux continu ou animation au survol et en appel pour un CPU minimal',
+  settingsIdleAnimGentle: 'Douce — Orbe vivant (Par défaut)',
+  settingsIdleAnimHoverOnly: 'Au survol et en appel uniquement (CPU minimal)',
+  settingsIdleSleep: 'Économie de mémoire au repos',
+  settingsIdleSleepHint: 'Met en veille la page Dot masquée après inactivité pour libérer de la RAM',
+  settingsIdleSleepOff: 'Désactivé — Appel instantané (Par défaut)',
+  settingsIdleSleep5: 'Après 5 minutes',
+  settingsIdleSleep15: 'Après 15 minutes',
   settingsLanguage: 'Langue',
   settingsLanguageHint: 'Langue de l’interface (aussi accessible via la barre système)',
   settingsSectionBehavior: 'Comportement et système',

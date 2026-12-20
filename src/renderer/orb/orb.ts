@@ -24,14 +24,123 @@ const DRAG_THRESHOLD_PX = 5;
 
 const stageEl = document.getElementById('stage') as HTMLElement;
 const orbEl = document.getElementById('orb') as HTMLElement;
+const plasmaEl = document.querySelector('.orb-plasma') as HTMLElement | null;
 const customAvatarEl = document.getElementById('custom-avatar') as HTMLImageElement;
 
 let pointerDown = false;
 let activePointerId: number | null = null;
 let isDragging = false;
+let isHovered = false;
 let startClientX = 0;
 let startClientY = 0;
 let dragMovePending = false;
+let latestSnapshot: OrbSnapshot | null = null;
+
+// ==================== SEAMLESS UNIFIED PLASMA ROTATION CONTROLLER ====================
+// Single continuous angle source (plasmaDeg) across ALL states so hover enter/leave,
+// connecting, speaking, and returning to idle NEVER teleport or jump back to 0 deg.
+// - IDLE + gentle: ~8 FPS lightweight timer (~0.16% GPU CPU)
+// - IDLE + hover-only: completely paused at current angle (0% CPU)
+// - Hover / CONNECTING / IN_CALL: smooth rAF advancing from the exact current angle
+let idleAnimTimer: ReturnType<typeof setInterval> | null = null;
+let smoothRafId: number | null = null;
+let lastRafTs = 0;
+let plasmaDeg = 0;
+
+function applyPlasmaAngle(): void {
+  if (!plasmaEl) return;
+  plasmaEl.style.transform = `rotate(${plasmaDeg.toFixed(2)}deg)`;
+}
+
+function getSmoothDegPerSec(): number {
+  const snap = latestSnapshot;
+  if (!snap) return 0;
+  if (snap.state === 'CONNECTING') return 100;
+  if (snap.state === 'IN_CALL') return snap.speaking ? 125 : 36;
+  if (snap.state === 'IDLE' && isHovered) return 42;
+  return 0;
+}
+
+function stopIdleAnimation(): void {
+  if (idleAnimTimer) {
+    clearInterval(idleAnimTimer);
+    idleAnimTimer = null;
+  }
+  if (smoothRafId !== null) {
+    cancelAnimationFrame(smoothRafId);
+    smoothRafId = null;
+    lastRafTs = 0;
+  }
+}
+
+function runSmoothFrame(ts: number): void {
+  smoothRafId = null;
+  const speed = getSmoothDegPerSec();
+  if (speed <= 0 || document.hidden || latestSnapshot?.customAvatarUrl) {
+    lastRafTs = 0;
+    syncIdleAnimation();
+    return;
+  }
+  if (lastRafTs > 0) {
+    const dtSec = Math.min(0.1, (ts - lastRafTs) / 1000);
+    plasmaDeg = (plasmaDeg + speed * dtSec) % 360;
+    applyPlasmaAngle();
+  }
+  lastRafTs = ts;
+  smoothRafId = requestAnimationFrame(runSmoothFrame);
+}
+
+function setHovered(next: boolean): void {
+  if (isHovered === next) return;
+  isHovered = next;
+  orbEl.classList.toggle('is-hovered', next);
+  syncIdleAnimation();
+}
+
+function syncIdleAnimation(): void {
+  const snap = latestSnapshot;
+  if (!snap || !plasmaEl || snap.customAvatarUrl || document.hidden) {
+    stopIdleAnimation();
+    return;
+  }
+
+  // Active states or hover: smooth rAF continuing from exact current plasmaDeg
+  if (getSmoothDegPerSec() > 0) {
+    if (idleAnimTimer) {
+      clearInterval(idleAnimTimer);
+      idleAnimTimer = null;
+    }
+    if (smoothRafId === null) {
+      lastRafTs = 0;
+      smoothRafId = requestAnimationFrame(runSmoothFrame);
+    }
+    return;
+  }
+
+  // Stop smooth rAF cleanly, preserving exact plasmaDeg without snapping
+  if (smoothRafId !== null) {
+    cancelAnimationFrame(smoothRafId);
+    smoothRafId = null;
+    lastRafTs = 0;
+  }
+
+  // IDLE + gentle: continue smoothly from exact plasmaDeg at low-CPU ~8 FPS
+  if (snap.state === 'IDLE' && snap.idleAnimationMode === 'gentle') {
+    if (idleAnimTimer) return;
+    idleAnimTimer = setInterval(() => {
+      if (!plasmaEl || document.hidden || isHovered) return;
+      plasmaDeg = (plasmaDeg + 2.4) % 360;
+      applyPlasmaAngle();
+    }, 125);
+    return;
+  }
+
+  // IDLE + hover-only (or AUTH_REQUIRED / ERROR): pause right at current plasmaDeg (0% CPU)
+  if (idleAnimTimer) {
+    clearInterval(idleAnimTimer);
+    idleAnimTimer = null;
+  }
+}
 
 // ==================== LIGHTWEIGHT 32-BIT FLOAT VOICE-REACTIVE METER ====================
 // Runs ONLY while state === 'IN_CALL' && !muted (~22 Hz, zero idle mic/CPU/RAM).
@@ -86,7 +195,9 @@ function stopVoiceMeter(): void {
   smoothedVoiceLevel = 0;
   adaptiveNoiseFloor = 0.0012;
   adaptiveSpeechPeak = 0.012;
-  applyVoiceVisuals(0);
+  lastAppliedScale = '1';
+  document.documentElement.style.removeProperty('--voice-scale');
+  document.documentElement.style.removeProperty('--voice-energy');
 }
 
 async function openVoiceMeterStream(): Promise<void> {
@@ -188,6 +299,8 @@ function syncVoiceMeter(snapshot: OrbSnapshot): void {
 }
 
 function renderSnapshot(snapshot: OrbSnapshot): void {
+  const prevState = latestSnapshot?.state;
+  latestSnapshot = snapshot;
   const tr = getTranslations(snapshot.language);
   document.documentElement.lang = snapshot.language;
   document.documentElement.style.setProperty('--orb-size', `${snapshot.orbSize}px`);
@@ -196,6 +309,12 @@ function renderSnapshot(snapshot: OrbSnapshot): void {
   stageEl.dataset.state = snapshot.state;
   stageEl.dataset.muted = String(snapshot.muted);
   stageEl.dataset.speaking = String(snapshot.speaking);
+  stageEl.dataset.idleAnim = snapshot.idleAnimationMode;
+
+  // Prevent stale hover animation when returning to IDLE (e.g. after clicking End Call on HUD)
+  if (prevState && prevState !== 'IDLE' && snapshot.state === 'IDLE') {
+    setHovered(false);
+  }
 
   if (snapshot.customAvatarUrl) {
     if (customAvatarEl.src !== snapshot.customAvatarUrl) {
@@ -208,6 +327,7 @@ function renderSnapshot(snapshot: OrbSnapshot): void {
   }
 
   syncVoiceMeter(snapshot);
+  syncIdleAnimation();
 }
 
 // ==================== CLICK vs DRAG ====================
@@ -270,6 +390,7 @@ function finishPointerInteraction(e: PointerEvent, cancelled: boolean): void {
   if (wasDragging) {
     window.dotOrb.dragEnd();
   } else if (!cancelled) {
+    setHovered(false);
     window.dotOrb.clickOrb();
   }
 }
@@ -284,12 +405,34 @@ orbEl.addEventListener('keydown', (e) => {
   }
 });
 
+orbEl.addEventListener('pointerenter', () => {
+  setHovered(true);
+});
+
+orbEl.addEventListener('pointerleave', () => {
+  setHovered(false);
+});
+
+document.documentElement.addEventListener('mouseleave', () => {
+  setHovered(false);
+});
+
+window.addEventListener('blur', () => {
+  setHovered(false);
+});
+
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) setHovered(false);
+  syncIdleAnimation();
+});
+
 window.addEventListener('contextmenu', (e) => {
   e.preventDefault();
   window.dotOrb.openContextMenu();
 });
 
 window.addEventListener('beforeunload', () => {
+  stopIdleAnimation();
   stopVoiceMeter();
 });
 

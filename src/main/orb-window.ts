@@ -127,7 +127,7 @@ export class OrbWindowManager {
         nodeIntegration: false,
         sandbox: true,
         spellcheck: false,
-        backgroundThrottling: false,
+        backgroundThrottling: true,
       },
     });
 
@@ -237,7 +237,7 @@ export class OrbWindowManager {
         nodeIntegration: false,
         sandbox: true,
         spellcheck: false,
-        backgroundThrottling: false,
+        backgroundThrottling: true,
       },
     });
 

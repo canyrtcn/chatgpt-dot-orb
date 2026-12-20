@@ -7,6 +7,7 @@ import type {
   AlwaysOnTopLevel,
   AppSettings,
   DotCommandResult,
+  IdleAnimationMode,
 } from '../../shared/types';
 
 interface DotSettingsBridge {
@@ -42,12 +43,14 @@ const btnResetAvatar = document.getElementById('btn-reset-avatar') as HTMLButton
 const showMiniHudInput = document.getElementById('show-mini-hud') as HTMLInputElement;
 const macDynamicIslandRow = document.getElementById('row-mac-dynamic-island') as HTMLElement;
 const macDynamicIslandInput = document.getElementById('mac-dynamic-island') as HTMLInputElement;
+const idleAnimationSelect = document.getElementById('idle-animation') as HTMLSelectElement;
 const alwaysOnTopInput = document.getElementById('always-on-top') as HTMLInputElement;
 const topLevelSelect = document.getElementById('top-level') as HTMLSelectElement;
 const globalShortcutInput = document.getElementById('global-shortcut') as HTMLInputElement;
 const btnSaveShortcut = document.getElementById('btn-save-shortcut') as HTMLButtonElement;
 const autoLaunchInput = document.getElementById('auto-launch') as HTMLInputElement;
 const preloadEngineInput = document.getElementById('preload-engine') as HTMLInputElement;
+const idleSleepSelect = document.getElementById('idle-sleep') as HTMLSelectElement;
 const autoCheckUpdatesInput = document.getElementById('auto-check-updates') as HTMLInputElement;
 const btnResetPos = document.getElementById('btn-reset-pos') as HTMLButtonElement;
 const targetUrlInput = document.getElementById('target-url') as HTMLInputElement;
@@ -126,12 +129,14 @@ function populateForm(settings: AppSettings): void {
 
   showMiniHudInput.checked = settings.showMiniHud;
   macDynamicIslandInput.checked = settings.macDynamicIsland;
+  idleAnimationSelect.value = settings.idleAnimationMode;
   alwaysOnTopInput.checked = settings.alwaysOnTop;
   topLevelSelect.value = settings.alwaysOnTopLevel;
   topLevelSelect.disabled = !settings.alwaysOnTop;
   globalShortcutInput.value = settings.globalShortcut;
   autoLaunchInput.checked = settings.autoLaunch;
   preloadEngineInput.checked = settings.preloadEngineOnStartup;
+  idleSleepSelect.value = String(settings.idleSleepMinutes);
   autoCheckUpdatesInput.checked = settings.autoCheckUpdates;
   targetUrlInput.value = settings.targetUrl;
 
@@ -179,6 +184,12 @@ macDynamicIslandInput.addEventListener('change', () => {
   void savePatch({ macDynamicIsland: macDynamicIslandInput.checked });
 });
 
+idleAnimationSelect.addEventListener('change', () => {
+  void savePatch({
+    idleAnimationMode: idleAnimationSelect.value as IdleAnimationMode,
+  });
+});
+
 alwaysOnTopInput.addEventListener('change', () => {
   void savePatch({ alwaysOnTop: alwaysOnTopInput.checked });
 });
@@ -202,6 +213,10 @@ autoLaunchInput.addEventListener('change', () => {
 
 preloadEngineInput.addEventListener('change', () => {
   void savePatch({ preloadEngineOnStartup: preloadEngineInput.checked });
+});
+
+idleSleepSelect.addEventListener('change', () => {
+  void savePatch({ idleSleepMinutes: Number(idleSleepSelect.value) });
 });
 
 autoCheckUpdatesInput.addEventListener('change', () => {

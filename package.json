@@ -1,7 +1,7 @@
 {
   "name": "chatgpt-dot-orb",
   "productName": "ChatGPT Dot Orb",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Lightweight, tray-only always-on-top floating voice orb for instant one-click ChatGPT Dot calls on Windows, macOS (with optional Dynamic Island mode), and Linux.",
   "main": "dist/main/index.js",
   "author": "canyrtcn",
