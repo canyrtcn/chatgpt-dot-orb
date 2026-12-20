@@ -1,0 +1,138 @@
+{
+  "name": "chatgpt-dot-orb",
+  "productName": "ChatGPT Dot Orb",
+  "version": "1.0.0",
+  "description": "Lightweight always-on-top floating desktop orb for one-click voice calls with ChatGPT Dot across Windows, macOS, and Linux.",
+  "main": "dist/main/index.js",
+  "author": "canyrtcn",
+  "license": "MIT",
+  "homepage": "https://github.com/canyrtcn/chatgpt-dot-orb",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/canyrtcn/chatgpt-dot-orb.git"
+  },
+  "bugs": {
+    "url": "https://github.com/canyrtcn/chatgpt-dot-orb/issues"
+  },
+  "keywords": [
+    "chatgpt",
+    "chatgpt-dot",
+    "voice-assistant",
+    "floating-widget",
+    "electron",
+    "desktop-app",
+    "ai-voice",
+    "tray-app"
+  ],
+  "scripts": {
+    "generate:icons": "node scripts/generate-icons.mjs",
+    "privacy:scan": "node scripts/privacy-scan.mjs",
+    "typecheck": "tsc --noEmit",
+    "build": "node scripts/build.mjs",
+    "dev": "node scripts/build.mjs && electron .",
+    "start": "electron .",
+    "test": "node --test tests/*.test.mjs",
+    "dist:win": "node scripts/generate-icons.mjs && node scripts/build.mjs && electron-builder --win",
+    "dist:win-portable": "node scripts/generate-icons.mjs && node scripts/build.mjs && electron-builder --win portable -c.win.signAndEditExecutable=false",
+    "dist:mac": "node scripts/generate-icons.mjs && node scripts/build.mjs && electron-builder --mac",
+    "dist:linux": "node scripts/generate-icons.mjs && node scripts/build.mjs && electron-builder --linux"
+  },
+  "build": {
+    "appId": "com.dotorb.app",
+    "productName": "ChatGPT Dot Orb",
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "canyrtcn",
+        "repo": "chatgpt-dot-orb"
+      }
+    ],
+    "directories": {
+      "output": "release",
+      "buildResources": "assets"
+    },
+    "files": [
+      "dist/**/*",
+      "assets/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "assets/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    },
+    "mac": {
+      "category": "public.app-category.productivity",
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ],
+      "icon": "assets/icon.png",
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "ChatGPT Dot Orb needs microphone access for voice calls with ChatGPT Dot."
+      }
+    },
+    "linux": {
+      "category": "Utility",
+      "icon": "assets/icon.png",
+      "target": [
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "deb",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    }
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.0",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.25.0",
+    "typescript": "^5.8.0"
+  },
+  "allowScripts": {
+    "electron@45.8.2": true,
+    "esbuild@0.25.12": true
+  }
+}

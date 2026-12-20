@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; img-src 'self' file: data:; style-src 'self' 'unsafe-inline'; script-src 'self';"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ChatGPT Dot Orb — Settings</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="header">
+        <div class="brand">
+          <div class="brand-dot" aria-hidden="true"></div>
+          <div>
+            <h1>ChatGPT Dot Orb</h1>
+            <p data-i18n="settingsSubtitle">Floating voice call orb &amp; behavior preferences</p>
+          </div>
+        </div>
+        <span id="save-toast" class="save-toast" aria-live="polite">Saved</span>
+      </header>
+
+      <main class="content">
+        <!-- Appearance -->
+        <section class="card">
+          <h2 data-i18n="settingsSectionAppearance">Appearance</h2>
+
+          <div class="row">
+            <div class="row-text">
+              <label for="language-select" data-i18n="settingsLanguage">Language</label>
+              <span class="hint" data-i18n="settingsLanguageHint">Interface language (also available in the tray menu)</span>
+            </div>
+            <select id="language-select" class="input select">
+              <option value="en">English</option>
+              <option value="tr">Türkçe</option>
+              <option value="zh">中文 (简体)</option>
+              <option value="es">Español</option>
+              <option value="fr">Français</option>
+            </select>
+          </div>
+
+          <div class="row">
+            <div class="row-text">
+              <label for="orb-size" data-i18n="settingsOrbSize">Orb Size</label>
+              <span class="hint" data-i18n="settingsOrbSizeHint">Diameter of the floating desktop orb</span>
+            </div>
+            <div class="slider-wrap">
+              <input id="orb-size" type="range" min="48" max="84" step="2" />
+              <span id="orb-size-value" class="badge">68 px</span>
+            </div>
+          </div>
+
+          <div class="row">
+            <div class="row-text">
+              <label data-i18n="settingsCustomAvatar">Custom Icon / GIF</label>
+              <span class="hint" data-i18n="settingsCustomAvatarHint">Use your own .gif, .webp, .png, or .svg animation</span>
+            </div>
+            <div class="avatar-controls">
+              <div id="avatar-preview" class="avatar-preview">
+                <img id="avatar-preview-img" alt="" />
+              </div>
+              <button id="btn-pick-avatar" class="btn btn-primary" type="button" data-i18n="settingsBtnBrowse">
+                Browse...
+              </button>
+              <button id="btn-reset-avatar" class="btn btn-ghost" type="button" data-i18n="settingsBtnDefault">
+                Default
+              </button>
+            </div>
+          </div>
+
+          <div class="row">
+            <div class="row-text">
+              <label for="show-mini-hud" data-i18n="settingsShowMiniHud">Show Mini HUD During Calls</label>
+              <span class="hint" data-i18n="settingsShowMiniHudHint">Compact bar with timer, mute, chat toggle, and hang-up</span>
+            </div>
+            <label class="switch">
+              <input id="show-mini-hud" type="checkbox" />
+              <span class="slider"></span>
+            </label>
+          </div>
+        </section>
+
+        <!-- Behavior & System -->
+        <section class="card">
+          <h2 data-i18n="settingsSectionBehavior">Behavior &amp; System</h2>
+
+          <div class="row">
+            <div class="row-text">
+              <label for="always-on-top" data-i18n="settingsAlwaysOnTop">Always on Top</label>
+              <span class="hint" data-i18n="settingsAlwaysOnTopHint">Keep the orb floating above other windows</span>
+            </div>
+            <label class="switch">
+              <input id="always-on-top" type="checkbox" />
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <div class="row">
+            <div class="row-text">
+              <label for="top-level" data-i18n="settingsTopLevel">Always-on-Top Level</label>
+              <span class="hint" data-i18n="settingsTopLevelHint">Priority above taskbar and other windows</span>
+            </div>
+            <select id="top-level" class="input select">
+              <option value="floating" data-i18n="settingsTopLevelFloating">Floating (Recommended)</option>
+              <option value="screen-saver" data-i18n="settingsTopLevelScreenSaver">Highest (Screen Saver)</option>
+              <option value="normal" data-i18n="settingsTopLevelNormal">Normal</option>
+            </select>
+          </div>
+
+          <div class="row">
+            <div class="row-text">
+              <label for="global-shortcut" data-i18n="settingsGlobalShortcut">Global Shortcut</label>
+              <span class="hint" data-i18n="settingsGlobalShortcutHint">Start or end a call from any app (e.g. CommandOrControl+Shift+D)</span>
+            </div>
+            <div class="inline-field">
+              <input
+                id="global-shortcut"
+                class="input"
+                type="text"
+                placeholder="CommandOrControl+Shift+D"
+              />
+              <button id="btn-save-shortcut" class="btn btn-secondary" type="button" data-i18n="settingsBtnApply">
+                Apply
+              </button>
+            </div>
+          </div>
+
+          <div class="row">
+            <div class="row-text">
+              <label for="auto-launch" data-i18n="settingsAutoLaunch">Launch at Startup</label>
+              <span class="hint" data-i18n="settingsAutoLaunchHint">Automatically start when you sign in to your computer</span>
+            </div>
+            <label class="switch">
+              <input id="auto-launch" type="checkbox" />
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <div class="row">
+            <div class="row-text">
+              <label for="preload-engine" data-i18n="settingsPreloadEngine">Preload Dot in Background</label>
+              <span class="hint" data-i18n="settingsPreloadEngineHint">Keep ChatGPT Dot session warm for instant one-click calls</span>
+            </div>
+            <label class="switch">
+              <input id="preload-engine" type="checkbox" />
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <div class="row">
+            <div class="row-text">
+              <label for="auto-check-updates" data-i18n="settingsAutoCheckUpdates">Check for Updates on Startup</label>
+              <span class="hint" data-i18n="settingsAutoCheckUpdatesHint">Notify when a new GitHub Release is published</span>
+            </div>
+            <label class="switch">
+              <input id="auto-check-updates" type="checkbox" />
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <div class="row">
+            <div class="row-text">
+              <label data-i18n="settingsOrbPosition">Floating Orb Position</label>
+              <span class="hint" data-i18n="settingsOrbPositionHint">Move the orb back to the bottom-right corner of the primary display</span>
+            </div>
+            <button id="btn-reset-pos" class="btn btn-secondary" type="button" data-i18n="settingsBtnResetPosition">
+              Reset Position
+            </button>
+          </div>
+        </section>
+
+        <!-- ChatGPT Dot Session & Updates -->
+        <section class="card">
+          <h2 data-i18n="settingsSectionSession">ChatGPT Dot Session &amp; Updates</h2>
+
+          <div class="row">
+            <div class="row-text">
+              <label for="target-url" data-i18n="settingsTargetUrl">Target URL</label>
+              <span class="hint" data-i18n="settingsTargetUrlHint">Default: https://chatgpt.com/dots</span>
+            </div>
+            <div class="inline-field">
+              <input id="target-url" class="input" type="url" />
+              <button id="btn-save-url" class="btn btn-secondary" type="button" data-i18n="settingsBtnSave">
+                Save
+              </button>
+            </div>
+          </div>
+
+          <div class="action-bar">
+            <button id="btn-open-dot" class="btn btn-primary" type="button" data-i18n="settingsBtnOpenDot">
+              Open Dot Window
+            </button>
+            <button id="btn-check-updates" class="btn btn-secondary" type="button" data-i18n="settingsBtnCheckUpdates">
+              Check for Updates
+            </button>
+            <button id="btn-clear-session" class="btn btn-danger" type="button" data-i18n="settingsBtnClearSession">
+              Clear Session (Sign Out)
+            </button>
+          </div>
+          <p id="version-label" class="hint version-label"></p>
+        </section>
+
+        <!-- Advanced DOM Selectors & Diagnostics -->
+        <section class="card">
+          <details id="advanced-details">
+            <summary class="details-summary">
+              <span data-i18n="settingsSectionAdvanced">Advanced: Custom DOM Selectors &amp; Live Diagnostics</span>
+              <span class="summary-chevron">▾</span>
+            </summary>
+
+            <p class="section-desc" data-i18n="settingsAdvancedDesc">
+              If OpenAI updates the web UI and automatic button matching stops working, enter custom CSS selectors below. Leave blank to use built-in matching.
+            </p>
+
+            <div class="selector-grid">
+              <label class="field-col">
+                <span data-i18n="settingsSelStart">Start Call Selector (startCall)</span>
+                <input
+                  id="sel-start"
+                  class="input"
+                  type="text"
+                  placeholder='button[data-testid="composer-speech-button"]'
+                />
+              </label>
+              <label class="field-col">
+                <span data-i18n="settingsSelEnd">End Call Selector (endCall)</span>
+                <input
+                  id="sel-end"
+                  class="input"
+                  type="text"
+                  placeholder='button[aria-label*="End call" i]'
+                />
+              </label>
+              <label class="field-col">
+                <span data-i18n="settingsSelMute">Mute Toggle Selector (toggleMute)</span>
+                <input
+                  id="sel-mute"
+                  class="input"
+                  type="text"
+                  placeholder='button[aria-label*="Mute" i]'
+                />
+              </label>
+              <label class="field-col">
+                <span data-i18n="settingsSelInCall">Active Call Indicator Selector (inCallIndicator)</span>
+                <input
+                  id="sel-incall"
+                  class="input"
+                  type="text"
+                  placeholder='[data-testid="voice-session-active"]'
+                />
+              </label>
+            </div>
+
+            <div class="action-bar">
+              <button id="btn-save-selectors" class="btn btn-secondary" type="button" data-i18n="settingsBtnSaveSelectors">
+                Save Selectors
+              </button>
+              <button id="btn-diagnose" class="btn btn-ghost" type="button" data-i18n="settingsBtnDiagnose">
+                Scan Live DOM
+              </button>
+            </div>
+
+            <pre id="diagnose-output" class="diagnose-output" hidden></pre>
+          </details>
+        </section>
+      </main>
+    </div>
+
+    <script src="./settings.js"></script>
+  </body>
+</html>
