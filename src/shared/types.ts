@@ -151,6 +151,7 @@ export const IPC_CHANNELS = {
   SETTINGS_OPEN_DOT_WINDOW: 'settings:open-dot-window',
   SETTINGS_CLEAR_SESSION: 'settings:clear-session',
   SETTINGS_CHECK_UPDATES: 'settings:check-updates',
+  SETTINGS_OPEN_EXTERNAL: 'settings:open-external',
   SETTINGS_DIAGNOSE_DOM: 'settings:diagnose-dom',
   SETTINGS_UPDATED_EVENT: 'settings:updated-event',
 } as const;

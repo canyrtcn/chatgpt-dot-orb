@@ -19,6 +19,7 @@ interface DotSettingsBridge {
   openDotWindow: () => Promise<void>;
   clearSession: () => Promise<void>;
   checkUpdates: () => Promise<void>;
+  openExternal: (url: string) => Promise<void>;
   diagnoseDom: () => Promise<DotCommandResult>;
   onSettingsUpdated: (callback: (settings: AppSettings) => void) => () => void;
 }
@@ -58,7 +59,12 @@ const selMuteInput = document.getElementById('sel-mute') as HTMLInputElement;
 const selInCallInput = document.getElementById('sel-incall') as HTMLInputElement;
 const btnSaveSelectors = document.getElementById('btn-save-selectors') as HTMLButtonElement;
 const btnDiagnose = document.getElementById('btn-diagnose') as HTMLButtonElement;
+const btnCopyDiagnose = document.getElementById('btn-copy-diagnose') as HTMLButtonElement;
 const diagnoseOutput = document.getElementById('diagnose-output') as HTMLPreElement;
+const btnGithubProfile = document.getElementById('btn-github-profile') as HTMLButtonElement;
+const btnGithubRepo = document.getElementById('btn-github-repo') as HTMLButtonElement;
+const btnToggleLicense = document.getElementById('btn-toggle-license') as HTMLButtonElement;
+const licenseDrawer = document.getElementById('license-drawer') as HTMLElement;
 
 let toastTimer: ReturnType<typeof setTimeout> | null = null;
 let currentLang: AppLanguage = 'en';
@@ -235,9 +241,34 @@ btnSaveSelectors.addEventListener('click', () => {
 
 btnDiagnose.addEventListener('click', async () => {
   diagnoseOutput.hidden = false;
+  btnCopyDiagnose.hidden = true;
   diagnoseOutput.textContent = tr().settingsDiagnosing;
   const result = await window.dotSettings.diagnoseDom();
   diagnoseOutput.textContent = JSON.stringify(result, null, 2);
+  btnCopyDiagnose.hidden = false;
+});
+
+btnCopyDiagnose.addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText(diagnoseOutput.textContent ?? '');
+    showToast(tr().settingsToastDiagnoseCopied);
+  } catch {
+    // Ignore clipboard failure
+  }
+});
+
+btnGithubProfile.addEventListener('click', () => {
+  void window.dotSettings.openExternal('https://github.com/canyrtcn');
+});
+
+btnGithubRepo.addEventListener('click', () => {
+  void window.dotSettings.openExternal('https://github.com/canyrtcn/chatgpt-dot-orb');
+});
+
+btnToggleLicense.addEventListener('click', () => {
+  const nextHidden = !licenseDrawer.hidden;
+  licenseDrawer.hidden = nextHidden;
+  btnToggleLicense.classList.toggle('is-open', !nextHidden);
 });
 
 async function init(): Promise<void> {

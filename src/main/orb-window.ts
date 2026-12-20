@@ -219,6 +219,7 @@ export class OrbWindowManager {
         hudWin.showInactive();
         hudWin.setSkipTaskbar(true);
         hudWin.moveTop();
+        this.orbWin.moveTop();
       }
     });
 
@@ -432,6 +433,7 @@ export class OrbWindowManager {
       hudWin.showInactive();
       hudWin.setSkipTaskbar(true);
       hudWin.moveTop();
+      this.getWindow()?.moveTop();
     }
   }
 

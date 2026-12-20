@@ -261,10 +261,75 @@
               <button id="btn-diagnose" class="btn btn-ghost" type="button" data-i18n="settingsBtnDiagnose">
                 Scan Live DOM
               </button>
+              <button id="btn-copy-diagnose" class="btn btn-ghost" type="button" data-i18n="settingsBtnCopyDiagnose" hidden>
+                Copy Output
+              </button>
             </div>
 
             <pre id="diagnose-output" class="diagnose-output" hidden></pre>
           </details>
+        </section>
+
+        <!-- About, GitHub Profile & MIT License -->
+        <section class="card about-card">
+          <h2 data-i18n="settingsSectionAbout">About &amp; License</h2>
+          <p class="about-desc" data-i18n="settingsAboutDesc">
+            Open-source floating desktop orb for ChatGPT Dot, built by @canyrtcn.
+          </p>
+
+          <div class="about-links">
+            <button id="btn-github-profile" class="pill-link pill-github" type="button">
+              <svg class="github-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M12 0.5C5.37 0.5 0 5.87 0 12.5c0 5.3 3.44 9.8 8.21 11.39.6.11.82-.26.82-.58 0-.29-.01-1.05-.02-2.06-3.34.73-4.04-1.61-4.04-1.61-.55-1.39-1.33-1.76-1.33-1.76-1.09-.75.08-.73.08-.73 1.2.08 1.84 1.24 1.84 1.24 1.07 1.83 2.81 1.3 3.5.99.11-.78.42-1.3.76-1.6-2.67-.3-5.47-1.33-5.47-5.93 0-1.31.47-2.38 1.24-3.22-.13-.3-.54-1.52.12-3.18 0 0 1.01-.32 3.3 1.23a11.5 11.5 0 0 1 6.01 0c2.29-1.55 3.3-1.23 3.3-1.23.66 1.66.25 2.88.12 3.18.77.84 1.24 1.91 1.24 3.22 0 4.61-2.81 5.63-5.48 5.92.43.37.81 1.1.81 2.22 0 1.6-.01 2.89-.01 3.29 0 .32.22.7.83.58C20.57 22.3 24 17.8 24 12.5 24 5.87 18.63 0.5 12 0.5Z" />
+              </svg>
+              <span data-i18n="settingsGithubProfile">@canyrtcn</span>
+            </button>
+
+            <button id="btn-github-repo" class="pill-link" type="button">
+              <svg class="link-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+                <polyline points="15 3 21 3 21 9" />
+                <line x1="10" y1="14" x2="21" y2="3" />
+              </svg>
+              <span data-i18n="settingsGithubRepo">Repository</span>
+            </button>
+
+            <button id="btn-toggle-license" class="pill-link pill-license" type="button">
+              <svg class="link-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+              </svg>
+              <span data-i18n="settingsLicenseBtn">MIT License</span>
+            </button>
+          </div>
+
+          <div id="license-drawer" class="license-drawer" hidden>
+            <div class="license-title" data-i18n="settingsLicenseTitle">
+              MIT License — Open Source Notice
+            </div>
+            <pre class="license-text">MIT License
+
+Copyright (c) 2026 canyrtcn / ChatGPT Dot Orb Contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+Built with Electron (MIT), TypeScript (Apache-2.0), and electron-updater (MIT).</pre>
+          </div>
         </section>
       </main>
     </div>

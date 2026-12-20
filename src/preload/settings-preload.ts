@@ -24,6 +24,8 @@ const settingsApi = {
     ipcRenderer.invoke(IPC_CHANNELS.SETTINGS_CLEAR_SESSION),
   checkUpdates: (): Promise<void> =>
     ipcRenderer.invoke(IPC_CHANNELS.SETTINGS_CHECK_UPDATES),
+  openExternal: (url: string): Promise<void> =>
+    ipcRenderer.invoke(IPC_CHANNELS.SETTINGS_OPEN_EXTERNAL, url),
   diagnoseDom: (): Promise<DotCommandResult> =>
     ipcRenderer.invoke(IPC_CHANNELS.SETTINGS_DIAGNOSE_DOM),
   onSettingsUpdated: (callback: (settings: AppSettings) => void): (() => void) => {

@@ -401,3 +401,90 @@ input[type='range'] {
   white-space: pre-wrap;
   word-break: break-word;
 }
+
+.about-desc {
+  font-size: 12.5px;
+  color: #94a3b8;
+  margin-bottom: 12px;
+}
+
+.about-links {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pill-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.06);
+  color: #e2e8f0;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.16s ease, border-color 0.16s ease, transform 0.12s ease;
+}
+
+.pill-link:hover {
+  background: rgba(255, 255, 255, 0.13);
+  border-color: rgba(255, 255, 255, 0.24);
+  transform: translateY(-1px);
+}
+
+.pill-link:active {
+  transform: scale(0.97);
+}
+
+.pill-github {
+  background: linear-gradient(135deg, rgba(99, 102, 241, 0.24), rgba(56, 189, 248, 0.18));
+  border-color: rgba(129, 140, 248, 0.42);
+  color: #f8fafc;
+}
+
+.pill-github:hover {
+  background: linear-gradient(135deg, rgba(99, 102, 241, 0.36), rgba(56, 189, 248, 0.28));
+  border-color: rgba(165, 180, 252, 0.6);
+}
+
+.pill-license.is-open {
+  background: rgba(52, 211, 153, 0.16);
+  border-color: rgba(52, 211, 153, 0.45);
+  color: #a7f3d0;
+}
+
+.github-icon,
+.link-icon {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+
+.license-drawer {
+  margin-top: 12px;
+  padding: 12px;
+  border-radius: 10px;
+  background: rgba(7, 10, 18, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.license-title {
+  font-size: 12px;
+  font-weight: 650;
+  color: #cbd5e1;
+  margin-bottom: 8px;
+}
+
+.license-text {
+  font-family: Consolas, 'Cascadia Code', monospace;
+  font-size: 11px;
+  line-height: 1.5;
+  color: #94a3b8;
+  white-space: pre-wrap;
+  max-height: 185px;
+  overflow: auto;
+}

@@ -46,12 +46,13 @@ let voiceAnalyser: AnalyserNode | null = null;
 let voiceSamples: Uint8Array<ArrayBuffer> | null = null;
 let voicePollTimer: ReturnType<typeof setInterval> | null = null;
 let smoothedVoiceLevel = 0;
+let adaptiveNoiseFloor = 0.0055;
 let lastAppliedScale = '1';
 
 function applyVoiceVisuals(level: number): void {
   const clamped = Math.max(0, Math.min(1, level));
-  // Subtle organic swell: 1.000 -> 1.135
-  const scale = (1 + clamped * 0.135).toFixed(3);
+  // Organic responsive swell: 1.000 -> 1.150
+  const scale = (1 + clamped * 0.15).toFixed(3);
   if (scale !== lastAppliedScale) {
     lastAppliedScale = scale;
     document.documentElement.style.setProperty('--voice-scale', scale);
@@ -82,6 +83,7 @@ function stopVoiceMeter(): void {
   voiceAnalyser = null;
   voiceSamples = null;
   smoothedVoiceLevel = 0;
+  adaptiveNoiseFloor = 0.0055;
   applyVoiceVisuals(0);
 }
 
@@ -111,7 +113,7 @@ async function openVoiceMeterStream(): Promise<void> {
     const source = ctx.createMediaStreamSource(stream);
     const analyser = ctx.createAnalyser();
     analyser.fftSize = 256;
-    analyser.smoothingTimeConstant = 0.72;
+    analyser.smoothingTimeConstant = 0.65;
     source.connect(analyser);
 
     voiceStream = stream;
@@ -119,7 +121,8 @@ async function openVoiceMeterStream(): Promise<void> {
     voiceAnalyser = analyser;
     voiceSamples = new Uint8Array(new ArrayBuffer(analyser.fftSize));
 
-    // Poll at ~22 Hz (45ms) instead of 60-144Hz rAF to keep CPU negligible
+    // Poll at ~22 Hz (45ms) with an adaptive noise floor + sensitive voice curve
+    // so relaxed conversational volume animates the orb smoothly without shouting.
     voicePollTimer = setInterval(() => {
       if (!voiceAnalyser || !voiceSamples) return;
       voiceAnalyser.getByteTimeDomainData(voiceSamples);
@@ -131,11 +134,22 @@ async function openVoiceMeterStream(): Promise<void> {
         sumSq += centered * centered;
       }
       const rms = Math.sqrt(sumSq / len);
-      // Slightly higher noise floor gate for raw un-processed mic input
-      const normalized = rms <= 0.024 ? 0 : Math.min(1, (rms - 0.024) / 0.14);
-      const alpha = normalized > smoothedVoiceLevel ? 0.44 : 0.22;
-      smoothedVoiceLevel = smoothedVoiceLevel * (1 - alpha) + normalized * alpha;
-      if (smoothedVoiceLevel < 0.01) smoothedVoiceLevel = 0;
+
+      // Slowly adapt background room floor during quiet frames (clamped 0.003..0.022)
+      if (rms < adaptiveNoiseFloor * 1.35) {
+        adaptiveNoiseFloor = Math.max(
+          0.003,
+          Math.min(0.022, adaptiveNoiseFloor * 0.94 + rms * 0.06),
+        );
+      }
+
+      const gate = Math.max(0.005, adaptiveNoiseFloor * 1.45);
+      const linear = rms <= gate ? 0 : Math.min(1, (rms - gate) / 0.042);
+      // Gentle perceptual curve boosts normal speaking levels while staying capped on loud peaks
+      const shaped = linear > 0 ? Math.pow(linear, 0.72) : 0;
+      const alpha = shaped > smoothedVoiceLevel ? 0.5 : 0.24;
+      smoothedVoiceLevel = smoothedVoiceLevel * (1 - alpha) + shaped * alpha;
+      if (smoothedVoiceLevel < 0.012) smoothedVoiceLevel = 0;
 
       applyVoiceVisuals(smoothedVoiceLevel);
     }, 45);

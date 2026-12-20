@@ -130,7 +130,15 @@ export interface Translations {
   settingsSelInCall: string;
   settingsBtnSaveSelectors: string;
   settingsBtnDiagnose: string;
+  settingsBtnCopyDiagnose: string;
   settingsDiagnosing: string;
+  settingsToastDiagnoseCopied: string;
+  settingsSectionAbout: string;
+  settingsAboutDesc: string;
+  settingsGithubProfile: string;
+  settingsGithubRepo: string;
+  settingsLicenseBtn: string;
+  settingsLicenseTitle: string;
   settingsConfirmClearSession: string;
   settingsToastAvatarUpdated: string;
   settingsToastDefaultOrb: string;
@@ -261,7 +269,15 @@ const EN: Translations = {
   settingsSelInCall: 'Active Call Indicator Selector (inCallIndicator)',
   settingsBtnSaveSelectors: 'Save Selectors',
   settingsBtnDiagnose: 'Scan Live DOM',
+  settingsBtnCopyDiagnose: 'Copy Output',
   settingsDiagnosing: 'Scanning live DOM...',
+  settingsToastDiagnoseCopied: 'Diagnostics copied',
+  settingsSectionAbout: 'About & License',
+  settingsAboutDesc: 'Open-source floating desktop orb for ChatGPT Dot, built by @canyrtcn.',
+  settingsGithubProfile: '@canyrtcn',
+  settingsGithubRepo: 'Repository',
+  settingsLicenseBtn: 'MIT License',
+  settingsLicenseTitle: 'MIT License — Open Source Notice',
   settingsConfirmClearSession:
     'This will clear your ChatGPT session cookies and require signing in again. Continue?',
   settingsToastAvatarUpdated: 'Icon updated',
@@ -393,7 +409,15 @@ const TR: Translations = {
   settingsSelInCall: 'Aktif Arama Göstergesi (inCallIndicator)',
   settingsBtnSaveSelectors: 'Seçicileri Kaydet',
   settingsBtnDiagnose: 'Canlı DOM Durumunu Tara',
+  settingsBtnCopyDiagnose: 'Çıktıyı Kopyala',
   settingsDiagnosing: 'Canlı DOM taranıyor...',
+  settingsToastDiagnoseCopied: 'Tanılama kopyalandı',
+  settingsSectionAbout: 'Hakkında ve Lisans',
+  settingsAboutDesc: 'ChatGPT Dot için @canyrtcn tarafından geliştirilen açık kaynaklı yüzen masaüstü uygulaması.',
+  settingsGithubProfile: '@canyrtcn',
+  settingsGithubRepo: 'GitHub Reposu',
+  settingsLicenseBtn: 'MIT Lisansı',
+  settingsLicenseTitle: 'MIT Lisansı — Açık Kaynak Bildirimi',
   settingsConfirmClearSession:
     'ChatGPT oturum çerezleri temizlenecek ve yeniden giriş yapmanız gerekecek. Devam edilsin mi?',
   settingsToastAvatarUpdated: 'İkon güncellendi',
@@ -525,7 +549,15 @@ const ZH: Translations = {
   settingsSelInCall: '通话中状态选择器 (inCallIndicator)',
   settingsBtnSaveSelectors: '保存选择器',
   settingsBtnDiagnose: '扫描实时 DOM',
+  settingsBtnCopyDiagnose: '复制结果',
   settingsDiagnosing: '正在扫描实时 DOM...',
+  settingsToastDiagnoseCopied: '诊断信息已复制',
+  settingsSectionAbout: '关于与许可证',
+  settingsAboutDesc: '由 @canyrtcn 开发的 ChatGPT Dot 开源桌面悬浮球应用。',
+  settingsGithubProfile: '@canyrtcn',
+  settingsGithubRepo: '项目仓库',
+  settingsLicenseBtn: 'MIT 许可证',
+  settingsLicenseTitle: 'MIT 许可证 — 开源声明',
   settingsConfirmClearSession: '这将清除您的 ChatGPT 登录会话，需要重新登录。是否继续？',
   settingsToastAvatarUpdated: '图标已更新',
   settingsToastDefaultOrb: '已恢复默认悬浮球',
@@ -656,7 +688,15 @@ const ES: Translations = {
   settingsSelInCall: 'Indicador de llamada activa (inCallIndicator)',
   settingsBtnSaveSelectors: 'Guardar selectores',
   settingsBtnDiagnose: 'Escanear DOM en vivo',
+  settingsBtnCopyDiagnose: 'Copiar resultado',
   settingsDiagnosing: 'Escaneando DOM...',
+  settingsToastDiagnoseCopied: 'Diagnóstico copiado',
+  settingsSectionAbout: 'Acerca de y licencia',
+  settingsAboutDesc: 'Orbe flotante de código abierto para ChatGPT Dot, creado por @canyrtcn.',
+  settingsGithubProfile: '@canyrtcn',
+  settingsGithubRepo: 'Repositorio',
+  settingsLicenseBtn: 'Licencia MIT',
+  settingsLicenseTitle: 'Licencia MIT — Aviso de código abierto',
   settingsConfirmClearSession:
     'Esto borrará las cookies de sesión de ChatGPT y tendrás que iniciar sesión de nuevo. ¿Continuar?',
   settingsToastAvatarUpdated: 'Icono actualizado',
@@ -788,7 +828,15 @@ const FR: Translations = {
   settingsSelInCall: 'Indicateur d’appel actif (inCallIndicator)',
   settingsBtnSaveSelectors: 'Enregistrer les sélecteurs',
   settingsBtnDiagnose: 'Analyser le DOM en direct',
+  settingsBtnCopyDiagnose: 'Copier le résultat',
   settingsDiagnosing: 'Analyse du DOM en cours...',
+  settingsToastDiagnoseCopied: 'Diagnostic copié',
+  settingsSectionAbout: 'À propos et licence',
+  settingsAboutDesc: 'Orbe flottant open source pour ChatGPT Dot, créé par @canyrtcn.',
+  settingsGithubProfile: '@canyrtcn',
+  settingsGithubRepo: 'Dépôt GitHub',
+  settingsLicenseBtn: 'Licence MIT',
+  settingsLicenseTitle: 'Licence MIT — Mention open source',
   settingsConfirmClearSession:
     'Cela effacera les cookies de session ChatGPT et nécessitera une nouvelle connexion. Continuer ?',
   settingsToastAvatarUpdated: 'Icône mise à jour',

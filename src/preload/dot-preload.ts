@@ -35,6 +35,8 @@ let callSessionStartedAt = 0;
 let callSawLiveRtc = false;
 let callSawLiveRemoteAudio = false;
 let callSawLiveMic = false;
+let callSawLiveWs = false;
+let callSawEndButton = false;
 let remoteEndedAt = 0;
 
 function installMediaLifecycleHook(): void {
@@ -48,10 +50,13 @@ function readHookTelemetry(): {
   rtcLiveCount: number;
   remoteAudioLiveCount: number;
   micLiveCount: number;
+  wsLiveCount: number;
   mediaStartedAt: number;
   rtcEndedAt: number;
+  rtcStalledAt: number;
   remoteAudioEndedAt: number;
   micEndedAt: number;
+  wsEndedAt: number;
 } {
   const root = document.documentElement;
   if (!root) {
@@ -60,10 +65,13 @@ function readHookTelemetry(): {
       rtcLiveCount: 0,
       remoteAudioLiveCount: 0,
       micLiveCount: 0,
+      wsLiveCount: 0,
       mediaStartedAt: 0,
       rtcEndedAt: 0,
+      rtcStalledAt: 0,
       remoteAudioEndedAt: 0,
       micEndedAt: 0,
+      wsEndedAt: 0,
     };
   }
   return {
@@ -72,12 +80,15 @@ function readHookTelemetry(): {
     remoteAudioLiveCount:
       Number(root.getAttribute('data-dot-remote-audio-live') || '0') || 0,
     micLiveCount: Number(root.getAttribute('data-dot-mic-live') || '0') || 0,
+    wsLiveCount: Number(root.getAttribute('data-dot-ws-live') || '0') || 0,
     mediaStartedAt:
       Number(root.getAttribute('data-dot-media-started-at') || '0') || 0,
     rtcEndedAt: Number(root.getAttribute('data-dot-rtc-ended-at') || '0') || 0,
+    rtcStalledAt: Number(root.getAttribute('data-dot-rtc-stalled-at') || '0') || 0,
     remoteAudioEndedAt:
       Number(root.getAttribute('data-dot-remote-audio-ended-at') || '0') || 0,
     micEndedAt: Number(root.getAttribute('data-dot-mic-ended-at') || '0') || 0,
+    wsEndedAt: Number(root.getAttribute('data-dot-ws-ended-at') || '0') || 0,
   };
 }
 
@@ -279,7 +290,7 @@ function inspectDomState(): {
   const postCallTextVisible = lastReportedInCall ? detectPostCallEndedText() : false;
   const telemetry = readHookTelemetry();
 
-  // Clear latch if a brand-new RTC connection, remote audio track, or mic stream started after the previous end
+  // Clear latch if a brand-new RTC connection, remote audio track, mic stream, or voice WS started
   if (remoteEndedAt > 0 && telemetry.mediaStartedAt > remoteEndedAt) {
     remoteEndedAt = 0;
   }
@@ -288,13 +299,19 @@ function inspectDomState(): {
     if (telemetry.rtcLiveCount > 0) callSawLiveRtc = true;
     if (telemetry.remoteAudioLiveCount > 0) callSawLiveRemoteAudio = true;
     if (telemetry.micLiveCount > 0) callSawLiveMic = true;
+    if (telemetry.wsLiveCount > 0) callSawLiveWs = true;
+    if (endBtn) callSawEndButton = true;
   }
 
-  // Detect remote hang-up: WebRTC closed OR Dot's remote audio track ended OR local mic stopped
+  // Detect remote hang-up across all WebRTC, RTP packet flow, WebSocket, mic, and DOM layers
   const rtcDropped =
     callSawLiveRtc &&
     telemetry.rtcLiveCount === 0 &&
     telemetry.rtcEndedAt >= callSessionStartedAt;
+  const rtcStalled =
+    callSawLiveRtc &&
+    telemetry.rtcStalledAt >= callSessionStartedAt &&
+    telemetry.rtcStalledAt > telemetry.mediaStartedAt;
   const remoteAudioDropped =
     callSawLiveRemoteAudio &&
     telemetry.remoteAudioLiveCount === 0 &&
@@ -303,17 +320,33 @@ function inspectDomState(): {
     callSawLiveMic &&
     telemetry.micLiveCount === 0 &&
     telemetry.micEndedAt >= callSessionStartedAt;
+  const wsDropped =
+    callSawLiveWs &&
+    telemetry.wsLiveCount === 0 &&
+    telemetry.wsEndedAt >= callSessionStartedAt;
+  const endButtonVanished = callSawEndButton && !endBtn && !activeMedia;
 
-  if (rtcDropped || remoteAudioDropped || micDropped) {
+  if (
+    rtcDropped ||
+    rtcStalled ||
+    remoteAudioDropped ||
+    micDropped ||
+    wsDropped ||
+    endButtonVanished
+  ) {
     remoteEndedAt = Math.max(
       telemetry.rtcEndedAt,
+      telemetry.rtcStalledAt,
       telemetry.remoteAudioEndedAt,
       telemetry.micEndedAt,
+      telemetry.wsEndedAt,
       Date.now(),
     );
     callSawLiveRtc = false;
     callSawLiveRemoteAudio = false;
     callSawLiveMic = false;
+    callSawLiveWs = false;
+    callSawEndButton = false;
   }
 
   // Clear latch once post-call UI and media tracks have fully settled back to idle
@@ -349,6 +382,8 @@ function inspectDomState(): {
     callSawLiveRtc = false;
     callSawLiveRemoteAudio = false;
     callSawLiveMic = false;
+    callSawLiveWs = false;
+    callSawEndButton = false;
   }
 
   const muted = muteBtn ? inferMutedState(muteBtn.desc) : false;
@@ -466,7 +501,7 @@ async function handleCommand(
       inCall: report.inCall,
       muted: report.muted,
       diagnostics: {
-        url: `${report.url} [hook=${telemetry.hookInstalled}, rtc=${telemetry.rtcLiveCount}, remoteAudio=${telemetry.remoteAudioLiveCount}, mic=${telemetry.micLiveCount}, start=${inspected.startBtnDesc}, end=${inspected.endBtnDesc}, mute=${inspected.muteBtnDesc}]`,
+        url: `${report.url} [hook=${telemetry.hookInstalled}, rtc=${telemetry.rtcLiveCount}, remoteAudio=${telemetry.remoteAudioLiveCount}, mic=${telemetry.micLiveCount}, ws=${telemetry.wsLiveCount}, start=${inspected.startBtnDesc}, end=${inspected.endBtnDesc}, mute=${inspected.muteBtnDesc}]`,
         authRequired: report.authRequired,
         verificationRequired: report.verificationRequired,
         inCall: report.inCall,
@@ -489,6 +524,8 @@ async function handleCommand(
     callSawLiveRtc = false;
     callSawLiveRemoteAudio = false;
     callSawLiveMic = false;
+    callSawLiveWs = false;
+    callSawEndButton = false;
     callSessionStartedAt = Date.now();
 
     if (initial.inCall) {
@@ -603,10 +640,13 @@ function startObserving(): void {
         'data-dot-media-started-at',
         'data-dot-rtc-live',
         'data-dot-rtc-ended-at',
+        'data-dot-rtc-stalled-at',
         'data-dot-remote-audio-live',
         'data-dot-remote-audio-ended-at',
         'data-dot-mic-live',
         'data-dot-mic-ended-at',
+        'data-dot-ws-live',
+        'data-dot-ws-ended-at',
       ],
     });
   }

@@ -18,7 +18,8 @@ async function build() {
 
   const common = {
     bundle: true,
-    sourcemap: true,
+    minify: true,
+    sourcemap: false,
     logLevel: 'info',
   };
 
@@ -30,7 +31,9 @@ async function build() {
       platform: 'node',
       format: 'cjs',
       target: 'node20',
-      external: ['electron'],
+      // Keep electron-updater external so it is lazy-loaded ONLY during update checks,
+      // cutting main-process startup bundle size by >10x.
+      external: ['electron', 'electron-updater'],
     }),
     esbuild.build({
       ...common,

@@ -1,5 +1,5 @@
 import { app, dialog, net, shell } from 'electron';
-import { autoUpdater } from 'electron-updater';
+import type { AppUpdater } from 'electron-updater';
 import { getTranslations, type AppLanguage } from '../shared/i18n';
 import {
   isNewerVersion,
@@ -18,8 +18,19 @@ interface GitHubLatestRelease {
 export class AppUpdaterManager {
   private checking = false;
   private nativeUpdaterWired = false;
+  private cachedAutoUpdater: AppUpdater | null = null;
 
   constructor(private getLanguage: () => AppLanguage) {}
+
+  private getAutoUpdater(): AppUpdater {
+    if (!this.cachedAutoUpdater) {
+      // Lazy-load electron-updater only when actually checking for updates so cold startup stays fast
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const mod = require('electron-updater') as { autoUpdater: AppUpdater };
+      this.cachedAutoUpdater = mod.autoUpdater;
+    }
+    return this.cachedAutoUpdater;
+  }
 
   private canUseNativeAutoUpdater(): boolean {
     if (!app.isPackaged) return false;
@@ -37,8 +48,9 @@ export class AppUpdaterManager {
     return true;
   }
 
-  private wireNativeAutoUpdater(): void {
-    if (this.nativeUpdaterWired) return;
+  private wireNativeAutoUpdater(): AppUpdater {
+    const autoUpdater = this.getAutoUpdater();
+    if (this.nativeUpdaterWired) return autoUpdater;
     this.nativeUpdaterWired = true;
 
     autoUpdater.autoDownload = false;
@@ -58,6 +70,7 @@ export class AppUpdaterManager {
         autoUpdater.quitAndInstall(false, true);
       }
     });
+    return autoUpdater;
   }
 
   async checkForUpdates(interactive: boolean): Promise<void> {
@@ -67,7 +80,7 @@ export class AppUpdaterManager {
 
     try {
       if (this.canUseNativeAutoUpdater()) {
-        this.wireNativeAutoUpdater();
+        const autoUpdater = this.wireNativeAutoUpdater();
         const result = await autoUpdater.checkForUpdates();
         const latestVersion = result?.updateInfo?.version;
         const currentVersion = app.getVersion();

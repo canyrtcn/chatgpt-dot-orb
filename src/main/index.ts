@@ -9,6 +9,7 @@ import {
   Menu,
   nativeImage,
   session,
+  shell,
   Tray,
   type MenuItemConstructorOptions,
   type NativeImage,
@@ -59,6 +60,7 @@ let callStartedAt: number | null = null;
 let statusMessage = getTranslations('en').statusReady;
 let avatarVersion = Date.now();
 let connectingGuardTimer: ReturnType<typeof setTimeout> | null = null;
+let startupPreloadTimer: ReturnType<typeof setTimeout> | null = null;
 let startupUpdateTimer: ReturnType<typeof setTimeout> | null = null;
 let registeredShortcut: string | null = null;
 let dotWindowVisible = false;
@@ -582,6 +584,16 @@ function setupIpcHandlers(): void {
   ipcMain.handle(IPC_CHANNELS.SETTINGS_CHECK_UPDATES, async () => {
     await updater.checkForUpdates(true);
   });
+  ipcMain.handle(IPC_CHANNELS.SETTINGS_OPEN_EXTERNAL, async (_event, rawUrl: string) => {
+    const allowed = new Set([
+      'https://github.com/canyrtcn',
+      'https://github.com/canyrtcn/chatgpt-dot-orb',
+      'https://github.com/canyrtcn/chatgpt-dot-orb/releases',
+    ]);
+    if (allowed.has(rawUrl)) {
+      await shell.openExternal(rawUrl);
+    }
+  });
   ipcMain.handle(IPC_CHANNELS.SETTINGS_DIAGNOSE_DOM, () =>
     dotEngine.sendCommand('DIAGNOSE', 4500),
   );
@@ -589,6 +601,10 @@ function setupIpcHandlers(): void {
 
 function quitApp(): void {
   clearConnectingGuard();
+  if (startupPreloadTimer) {
+    clearTimeout(startupPreloadTimer);
+    startupPreloadTimer = null;
+  }
   if (startupUpdateTimer) {
     clearTimeout(startupUpdateTimer);
     startupUpdateTimer = null;
@@ -605,6 +621,10 @@ app.on('second-instance', () => {
 
 app.on('before-quit', () => {
   clearConnectingGuard();
+  if (startupPreloadTimer) {
+    clearTimeout(startupPreloadTimer);
+    startupPreloadTimer = null;
+  }
   if (startupUpdateTimer) {
     clearTimeout(startupUpdateTimer);
     startupUpdateTimer = null;
@@ -747,8 +767,15 @@ app.whenReady().then(async () => {
     return;
   }
 
+  // Defer background Dot Engine preload until AFTER the floating orb has painted
+  // so cold startup feels instant with zero CPU/GPU contention.
   if (initialSettings.preloadEngineOnStartup) {
-    void dotEngine.ensureLoaded();
+    orbWin.once('ready-to-show', () => {
+      startupPreloadTimer = setTimeout(() => {
+        startupPreloadTimer = null;
+        void dotEngine.ensureLoaded();
+      }, 1100);
+    });
   }
 
   if (initialSettings.autoCheckUpdates) {

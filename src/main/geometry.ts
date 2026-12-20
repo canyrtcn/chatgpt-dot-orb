@@ -19,7 +19,9 @@ export interface Point {
 export const ORB_WINDOW_SIZE = 116;
 export const HUD_WINDOW_WIDTH = 262;
 export const HUD_WINDOW_HEIGHT = 80;
-export const HUD_GAP = 0;
+// Slightly overlaps empty transparent outer padding (-14px) so the visible HUD pill
+// sits ~25px from the orb edge: snug and cohesive without crowding the glow aura.
+export const HUD_GAP = -14;
 
 export function clampPointToRect(
   x: number,
