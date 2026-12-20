@@ -191,7 +191,8 @@ function main() {
   }));
 
   fs.writeFileSync(path.join(assetsDir, 'icon.ico'), encodeIco(icoEntries));
-  fs.writeFileSync(path.join(assetsDir, 'icon.png'), icoEntries[icoEntries.length - 1].buffer);
+  // macOS & Linux packagers require at least a 512x512 PNG icon
+  fs.writeFileSync(path.join(assetsDir, 'icon.png'), encodePng(512, 512, renderOrbRgba(512, 'idle')));
   fs.writeFileSync(path.join(assetsDir, 'tray-icon.png'), encodePng(32, 32, renderOrbRgba(32, 'idle')));
   fs.writeFileSync(path.join(assetsDir, 'tray-icon-active.png'), encodePng(32, 32, renderOrbRgba(32, 'active')));
 
