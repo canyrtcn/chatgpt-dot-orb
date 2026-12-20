@@ -1,4 +1,4 @@
-import { ipcRenderer, webFrame } from 'electron';
+import { ipcRenderer } from 'electron';
 import {
   type CustomSelectors,
   type DetectedButtonSummary,
@@ -8,14 +8,11 @@ import {
 } from '../shared/types';
 import {
   type ButtonDescriptor,
-  determineInCall,
   inferMutedState,
-  POST_CALL_ENDED_TEXT_RE,
   scoreEndCallButton,
   scoreMuteButton,
   scoreStartCallButton,
 } from '../shared/dom-matching';
-import { MEDIA_LIFECYCLE_HOOK_SCRIPT } from '../shared/media-hook';
 import { isAuthUrl, isVerificationUrl } from '../shared/url-rules';
 
 let customSelectors: CustomSelectors = {
@@ -29,68 +26,6 @@ let reportTimer: ReturnType<typeof setTimeout> | null = null;
 let heartbeatTimer: ReturnType<typeof setTimeout> | null = null;
 let lastReportSignature = '';
 let lastReportedInCall = false;
-
-// Session lifecycle tracking so remote hang-ups by ChatGPT Dot are caught immediately
-let callSessionStartedAt = 0;
-let callSawLiveRtc = false;
-let callSawLiveRemoteAudio = false;
-let callSawLiveMic = false;
-let callSawLiveWs = false;
-let callSawEndButton = false;
-let remoteEndedAt = 0;
-
-function installMediaLifecycleHook(): void {
-  void webFrame.executeJavaScript(MEDIA_LIFECYCLE_HOOK_SCRIPT).catch(() => {
-    // Ignore if frame is navigating; dot-engine also injects on dom-ready
-  });
-}
-
-function readHookTelemetry(): {
-  hookInstalled: boolean;
-  rtcLiveCount: number;
-  remoteAudioLiveCount: number;
-  micLiveCount: number;
-  wsLiveCount: number;
-  mediaStartedAt: number;
-  rtcEndedAt: number;
-  rtcStalledAt: number;
-  remoteAudioEndedAt: number;
-  micEndedAt: number;
-  wsEndedAt: number;
-} {
-  const root = document.documentElement;
-  if (!root) {
-    return {
-      hookInstalled: false,
-      rtcLiveCount: 0,
-      remoteAudioLiveCount: 0,
-      micLiveCount: 0,
-      wsLiveCount: 0,
-      mediaStartedAt: 0,
-      rtcEndedAt: 0,
-      rtcStalledAt: 0,
-      remoteAudioEndedAt: 0,
-      micEndedAt: 0,
-      wsEndedAt: 0,
-    };
-  }
-  return {
-    hookInstalled: root.getAttribute('data-dot-hook') === '1',
-    rtcLiveCount: Number(root.getAttribute('data-dot-rtc-live') || '0') || 0,
-    remoteAudioLiveCount:
-      Number(root.getAttribute('data-dot-remote-audio-live') || '0') || 0,
-    micLiveCount: Number(root.getAttribute('data-dot-mic-live') || '0') || 0,
-    wsLiveCount: Number(root.getAttribute('data-dot-ws-live') || '0') || 0,
-    mediaStartedAt:
-      Number(root.getAttribute('data-dot-media-started-at') || '0') || 0,
-    rtcEndedAt: Number(root.getAttribute('data-dot-rtc-ended-at') || '0') || 0,
-    rtcStalledAt: Number(root.getAttribute('data-dot-rtc-stalled-at') || '0') || 0,
-    remoteAudioEndedAt:
-      Number(root.getAttribute('data-dot-remote-audio-ended-at') || '0') || 0,
-    micEndedAt: Number(root.getAttribute('data-dot-mic-ended-at') || '0') || 0,
-    wsEndedAt: Number(root.getAttribute('data-dot-ws-ended-at') || '0') || 0,
-  };
-}
 
 function isElementVisible(el: Element | null): el is HTMLElement {
   if (!el || !(el instanceof HTMLElement)) return false;
@@ -196,39 +131,6 @@ function findBestButton(
   return best ? { el: best.el, desc: best.desc } : null;
 }
 
-function hasActiveCallMedia(): boolean {
-  const mediaElements = document.querySelectorAll('audio, video');
-  for (const el of mediaElements) {
-    const media = el as HTMLMediaElement;
-    if (media.paused || media.ended || media.readyState < 2) continue;
-    const stream = media.srcObject;
-    if (stream && typeof MediaStream !== 'undefined' && stream instanceof MediaStream) {
-      const activeAudio = stream
-        .getAudioTracks()
-        .some((track) => track.readyState === 'live' && track.enabled && !track.muted);
-      if (activeAudio) return true;
-    }
-  }
-  return false;
-}
-
-function detectPostCallEndedText(): boolean {
-  // Scan compact status headings/alerts/dialogs for explicit "Call ended" notices
-  const candidates = document.querySelectorAll(
-    '[role="status"], [role="alert"], [role="dialog"] h1, [role="dialog"] h2, [role="dialog"] p, [role="dialog"] span, [data-testid*="voice" i] span, [data-testid*="call" i] span',
-  );
-  let checked = 0;
-  for (const node of candidates) {
-    if (++checked > 80) break;
-    if (!isElementVisible(node)) continue;
-    const text = (node.innerText || node.textContent || '').trim();
-    if (text.length > 0 && text.length <= 48 && POST_CALL_ENDED_TEXT_RE.test(text)) {
-      return true;
-    }
-  }
-  return false;
-}
-
 function detectVerificationRequired(): boolean {
   if (isVerificationUrl(window.location.href)) return true;
   if (
@@ -270,14 +172,7 @@ function detectAuthRequired(
   return false;
 }
 
-function inspectDomState(): {
-  report: DotDomReport;
-  telemetry: ReturnType<typeof readHookTelemetry>;
-  postCallTextVisible: boolean;
-  startBtnDesc: string;
-  endBtnDesc: string;
-  muteBtnDesc: string;
-} {
+function inspectDomState(): DotDomReport {
   const buttons = collectVisibleButtons();
   const verificationRequired = detectVerificationRequired();
   const authRequired = !verificationRequired && detectAuthRequired(buttons);
@@ -286,134 +181,30 @@ function inspectDomState(): {
   const endBtn = findBestButton(buttons, customSelectors.endCall, scoreEndCallButton);
   const muteBtn = findBestButton(buttons, customSelectors.toggleMute, scoreMuteButton);
   const customInCall = Boolean(queryCustomVisibleElement(customSelectors.inCallIndicator));
-  const activeMedia = hasActiveCallMedia();
-  const postCallTextVisible = lastReportedInCall ? detectPostCallEndedText() : false;
-  const telemetry = readHookTelemetry();
 
-  // Clear latch if a brand-new RTC connection, remote audio track, mic stream, or voice WS started
-  if (remoteEndedAt > 0 && telemetry.mediaStartedAt > remoteEndedAt) {
-    remoteEndedAt = 0;
-  }
-
-  if (remoteEndedAt === 0) {
-    if (telemetry.rtcLiveCount > 0) callSawLiveRtc = true;
-    if (telemetry.remoteAudioLiveCount > 0) callSawLiveRemoteAudio = true;
-    if (telemetry.micLiveCount > 0) callSawLiveMic = true;
-    if (telemetry.wsLiveCount > 0) callSawLiveWs = true;
-    if (endBtn) callSawEndButton = true;
-  }
-
-  // Detect remote hang-up across all WebRTC, RTP packet flow, WebSocket, mic, and DOM layers
-  const rtcDropped =
-    callSawLiveRtc &&
-    telemetry.rtcLiveCount === 0 &&
-    telemetry.rtcEndedAt >= callSessionStartedAt;
-  const rtcStalled =
-    callSawLiveRtc &&
-    telemetry.rtcStalledAt >= callSessionStartedAt &&
-    telemetry.rtcStalledAt > telemetry.mediaStartedAt;
-  const remoteAudioDropped =
-    callSawLiveRemoteAudio &&
-    telemetry.remoteAudioLiveCount === 0 &&
-    telemetry.remoteAudioEndedAt >= callSessionStartedAt;
-  const micDropped =
-    callSawLiveMic &&
-    telemetry.micLiveCount === 0 &&
-    telemetry.micEndedAt >= callSessionStartedAt;
-  const wsDropped =
-    callSawLiveWs &&
-    telemetry.wsLiveCount === 0 &&
-    telemetry.wsEndedAt >= callSessionStartedAt;
-  const endButtonVanished = callSawEndButton && !endBtn && !activeMedia;
-
-  if (
-    rtcDropped ||
-    rtcStalled ||
-    remoteAudioDropped ||
-    micDropped ||
-    wsDropped ||
-    endButtonVanished
-  ) {
-    remoteEndedAt = Math.max(
-      telemetry.rtcEndedAt,
-      telemetry.rtcStalledAt,
-      telemetry.remoteAudioEndedAt,
-      telemetry.micEndedAt,
-      telemetry.wsEndedAt,
-      Date.now(),
-    );
-    callSawLiveRtc = false;
-    callSawLiveRemoteAudio = false;
-    callSawLiveMic = false;
-    callSawLiveWs = false;
-    callSawEndButton = false;
-  }
-
-  // Clear latch once post-call UI and media tracks have fully settled back to idle
-  if (
-    remoteEndedAt > 0 &&
-    !endBtn &&
-    !muteBtn &&
-    telemetry.rtcLiveCount === 0 &&
-    telemetry.remoteAudioLiveCount === 0 &&
-    telemetry.micLiveCount === 0
-  ) {
-    remoteEndedAt = 0;
-  }
-
-  const inCall = determineInCall({
-    authRequired,
-    verificationRequired,
-    customInCall,
-    hasEndCallButton: Boolean(endBtn),
-    hasMuteButton: Boolean(muteBtn),
-    hasStartCallButton: Boolean(startBtn),
-    hasActiveCallMedia: activeMedia,
-    rtcLiveCount: telemetry.rtcLiveCount,
-    remoteAudioLiveCount: telemetry.remoteAudioLiveCount,
-    micLiveCount: telemetry.micLiveCount,
-    remoteEnded: remoteEndedAt > 0,
-    postCallTextVisible,
-  });
-
-  if (inCall && !lastReportedInCall) {
-    callSessionStartedAt = Date.now();
-  } else if (!inCall && lastReportedInCall) {
-    callSawLiveRtc = false;
-    callSawLiveRemoteAudio = false;
-    callSawLiveMic = false;
-    callSawLiveWs = false;
-    callSawEndButton = false;
-  }
+  const inCall =
+    !authRequired &&
+    !verificationRequired &&
+    (customInCall || Boolean(endBtn) || (Boolean(muteBtn) && !startBtn));
 
   const muted = muteBtn ? inferMutedState(muteBtn.desc) : false;
 
-  const fmtBtn = (b: { desc: ButtonDescriptor } | null): string =>
-    b ? `${b.desc.testId || b.desc.ariaLabel || b.desc.text || 'matched'}` : 'none';
-
   return {
-    report: {
-      url: window.location.href,
-      authRequired,
-      verificationRequired,
-      inCall,
-      muted,
-      hasStartCallButton: Boolean(startBtn),
-      hasEndCallButton: Boolean(endBtn),
-      hasMuteButton: Boolean(muteBtn),
-      timestamp: Date.now(),
-    },
-    telemetry,
-    postCallTextVisible,
-    startBtnDesc: fmtBtn(startBtn),
-    endBtnDesc: fmtBtn(endBtn),
-    muteBtnDesc: fmtBtn(muteBtn),
+    url: window.location.href,
+    authRequired,
+    verificationRequired,
+    inCall,
+    muted,
+    hasStartCallButton: Boolean(startBtn),
+    hasEndCallButton: Boolean(endBtn),
+    hasMuteButton: Boolean(muteBtn),
+    timestamp: Date.now(),
   };
 }
 
 function scheduleHeartbeat(): void {
   if (heartbeatTimer) clearTimeout(heartbeatTimer);
-  const intervalMs = lastReportedInCall ? 650 : 5000;
+  const intervalMs = lastReportedInCall ? 1500 : 5000;
   heartbeatTimer = setTimeout(() => {
     emitDomReport(false);
     scheduleHeartbeat();
@@ -421,7 +212,7 @@ function scheduleHeartbeat(): void {
 }
 
 function emitDomReport(force = false): void {
-  const { report } = inspectDomState();
+  const report = inspectDomState();
   const inCallChanged = report.inCall !== lastReportedInCall;
   lastReportedInCall = report.inCall;
 
@@ -444,7 +235,7 @@ function emitDomReport(force = false): void {
   }
 }
 
-function scheduleReport(delayMs = 260): void {
+function scheduleReport(delayMs = 300): void {
   if (reportTimer) clearTimeout(reportTimer);
   reportTimer = setTimeout(() => {
     reportTimer = null;
@@ -484,8 +275,7 @@ async function handleCommand(
   action: 'START_CALL' | 'END_CALL' | 'TOGGLE_MUTE' | 'DIAGNOSE',
 ): Promise<DotCommandResult> {
   if (action === 'DIAGNOSE') {
-    const inspected = inspectDomState();
-    const { report, telemetry } = inspected;
+    const report = inspectDomState();
     const buttons: DetectedButtonSummary[] = collectVisibleButtons()
       .slice(0, 60)
       .map(({ desc }) => ({
@@ -501,7 +291,7 @@ async function handleCommand(
       inCall: report.inCall,
       muted: report.muted,
       diagnostics: {
-        url: `${report.url} [hook=${telemetry.hookInstalled}, rtc=${telemetry.rtcLiveCount}, remoteAudio=${telemetry.remoteAudioLiveCount}, mic=${telemetry.micLiveCount}, ws=${telemetry.wsLiveCount}, start=${inspected.startBtnDesc}, end=${inspected.endBtnDesc}, mute=${inspected.muteBtnDesc}]`,
+        url: report.url,
         authRequired: report.authRequired,
         verificationRequired: report.verificationRequired,
         inCall: report.inCall,
@@ -511,7 +301,7 @@ async function handleCommand(
     };
   }
 
-  const { report: initial } = inspectDomState();
+  const initial = inspectDomState();
   if (initial.verificationRequired) {
     return { ok: false, action, reason: 'VERIFICATION_REQUIRED' };
   }
@@ -520,14 +310,6 @@ async function handleCommand(
   }
 
   if (action === 'START_CALL') {
-    remoteEndedAt = 0;
-    callSawLiveRtc = false;
-    callSawLiveRemoteAudio = false;
-    callSawLiveMic = false;
-    callSawLiveWs = false;
-    callSawEndButton = false;
-    callSessionStartedAt = Date.now();
-
     if (initial.inCall) {
       return { ok: true, action, inCall: true, muted: initial.muted };
     }
@@ -566,7 +348,7 @@ async function handleCommand(
     }
     triggerClick(found.el);
     await sleep(160);
-    const { report: updated } = inspectDomState();
+    const updated = inspectDomState();
     emitDomReport(true);
     return {
       ok: true,
@@ -621,10 +403,8 @@ ipcRenderer.on(
 );
 
 function startObserving(): void {
-  installMediaLifecycleHook();
-
   const observer = new MutationObserver(() => {
-    scheduleReport(260);
+    scheduleReport(320);
   });
 
   if (document.documentElement) {
@@ -632,22 +412,7 @@ function startObserving(): void {
       childList: true,
       subtree: true,
       attributes: true,
-      attributeFilter: [
-        'aria-label',
-        'aria-pressed',
-        'data-testid',
-        'disabled',
-        'data-dot-media-started-at',
-        'data-dot-rtc-live',
-        'data-dot-rtc-ended-at',
-        'data-dot-rtc-stalled-at',
-        'data-dot-remote-audio-live',
-        'data-dot-remote-audio-ended-at',
-        'data-dot-mic-live',
-        'data-dot-mic-ended-at',
-        'data-dot-ws-live',
-        'data-dot-ws-ended-at',
-      ],
+      attributeFilter: ['aria-label', 'aria-pressed', 'data-testid', 'disabled'],
     });
   }
 
@@ -656,8 +421,6 @@ function startObserving(): void {
   emitDomReport(true);
   scheduleHeartbeat();
 }
-
-installMediaLifecycleHook();
 
 if (document.readyState === 'loading') {
   window.addEventListener('DOMContentLoaded', startObserving, { once: true });

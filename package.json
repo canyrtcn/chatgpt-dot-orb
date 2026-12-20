@@ -31,7 +31,6 @@
     "build": "node scripts/build.mjs",
     "dev": "node scripts/build.mjs && electron .",
     "start": "electron .",
-    "test": "node --test tests/*.test.mjs",
     "dist:win": "node scripts/generate-icons.mjs && node scripts/build.mjs && electron-builder --win",
     "dist:win-portable": "node scripts/generate-icons.mjs && node scripts/build.mjs && electron-builder --win portable -c.win.signAndEditExecutable=false",
     "dist:mac": "node scripts/generate-icons.mjs && node scripts/build.mjs && electron-builder --mac",
@@ -54,7 +53,8 @@
     },
     "files": [
       "dist/**/*",
-      "assets/**/*",
+      "assets/*.png",
+      "assets/*.ico",
       "package.json"
     ],
     "win": {

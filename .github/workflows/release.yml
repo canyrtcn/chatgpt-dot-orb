@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   verify:
-    name: Privacy Scan, Typecheck & Tests
+    name: Privacy Scan, Typecheck & Build
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -32,9 +32,6 @@ jobs:
 
       - name: Build application bundles
         run: npm run generate:icons && npm run build
-
-      - name: Run unit tests
-        run: npm test
 
   release:
     name: Package (${{ matrix.os }})

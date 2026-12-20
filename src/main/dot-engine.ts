@@ -14,7 +14,6 @@ import {
   type DotDomReport,
   IPC_CHANNELS,
 } from '../shared/types';
-import { MEDIA_LIFECYCLE_HOOK_SCRIPT } from '../shared/media-hook';
 import {
   buildCleanDesktopUserAgent,
   isAuthPopupUrl,
@@ -167,10 +166,6 @@ export class DotEngineManager {
 
     win.setSkipTaskbar(true);
     win.webContents.setUserAgent(this.cleanUserAgent);
-
-    win.webContents.on('dom-ready', () => {
-      void win.webContents.executeJavaScript(MEDIA_LIFECYCLE_HOOK_SCRIPT).catch(() => {});
-    });
 
     win.webContents.setWindowOpenHandler((details) => {
       if (isAuthPopupUrl(details.url)) {

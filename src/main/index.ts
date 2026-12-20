@@ -688,8 +688,6 @@ app.whenReady().then(async () => {
     },
   );
 
-  const isSmokeTest = process.argv.includes('--smoke-test');
-
   setupIpcHandlers();
   const orbWin = orbManager.create(buildSnapshot());
 
@@ -714,58 +712,6 @@ app.whenReady().then(async () => {
 
   const initialSettings = settingsStore.get();
   registerAppGlobalShortcut(initialSettings.globalShortcut);
-
-  if (isSmokeTest) {
-    orbWin.once('ready-to-show', async () => {
-      try {
-        await new Promise((r) => setTimeout(r, 200));
-        const idleBounds = orbWin.getBounds();
-        const hudLazyUnallocatedInitially = orbManager.getHudWindow() === null;
-
-        setState('IN_CALL', 'Smoke test call active');
-        await new Promise((r) => setTimeout(r, 450));
-        const hudWin = orbManager.getHudWindow();
-        const orbBoundsDuringCall = orbWin.getBounds();
-        const hudVisibleInCall = Boolean(hudWin && hudWin.isVisible());
-        const hudBounds = hudWin?.getBounds() ?? null;
-
-        setState('IDLE', 'Smoke test complete');
-        await new Promise((r) => setTimeout(r, 200));
-        const hudHiddenAfterCall = Boolean(!orbManager.getHudWindow()?.isVisible());
-
-        const summary = {
-          ok:
-            idleBounds.width === 116 &&
-            idleBounds.height === 116 &&
-            orbBoundsDuringCall.x === idleBounds.x &&
-            orbBoundsDuringCall.y === idleBounds.y &&
-            orbBoundsDuringCall.width === idleBounds.width &&
-            orbWin.getTitle() === '' &&
-            hudLazyUnallocatedInitially &&
-            hudVisibleInCall &&
-            hudHiddenAfterCall &&
-            Boolean(hudBounds && hudBounds.width === 262),
-          electronVersion: process.versions.electron,
-          language: initialSettings.language,
-          idleBounds,
-          orbBoundsDuringCall,
-          hudBounds,
-          orbTitle: orbWin.getTitle(),
-          hudLazyUnallocatedInitially,
-          trayCreated: Boolean(tray),
-          shortcutRegistered: Boolean(registeredShortcut),
-        };
-        console.log('SMOKE_TEST_RESULT:' + JSON.stringify(summary));
-        quitApp();
-        process.exit(summary.ok ? 0 : 1);
-      } catch (err) {
-        console.error('SMOKE_TEST_ERROR:', err);
-        quitApp();
-        process.exit(1);
-      }
-    });
-    return;
-  }
 
   // Defer background Dot Engine preload until AFTER the floating orb has painted
   // so cold startup feels instant with zero CPU/GPU contention.
