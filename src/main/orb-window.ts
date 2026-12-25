@@ -30,12 +30,16 @@ export class OrbWindowManager {
   private orbWin: BrowserWindow | null = null;
   private hudWin: BrowserWindow | null = null;
   private hudDestroyTimer: ReturnType<typeof setTimeout> | null = null;
+  private topmostWatchdogTimer: ReturnType<typeof setInterval> | null = null;
+  private topmostReinforceTimers = new Set<ReturnType<typeof setTimeout>>();
   private orbAnchor: Point = { x: 100, y: 100 };
   private hudVisible = false;
   private hudSide: HudSide = 'left';
   private activeHudMode: HudMode = 'floating';
   private notchHeight = 34;
   private isDragging = false;
+  private contextMenuOpen = false;
+  private screenLocked = false;
   private dragStartCursor: Point = { x: 0, y: 0 };
   private dragStartAnchor: Point = { x: 0, y: 0 };
   private isQuitting = false;
@@ -52,6 +56,23 @@ export class OrbWindowManager {
   markQuitting(): void {
     this.isQuitting = true;
     this.clearHudDestroyTimer();
+    this.stopTopmostWatchdog();
+    this.clearTopmostReinforceTimers();
+  }
+
+  setContextMenuOpen(open: boolean): void {
+    this.contextMenuOpen = open;
+    if (!open) {
+      this.scheduleTopmostReinforce(120, true);
+    }
+  }
+
+  setScreenLocked(locked: boolean): void {
+    this.screenLocked = locked;
+    if (!locked) {
+      this.scheduleTopmostReinforce(600, true);
+      this.scheduleTopmostReinforce(2500, true);
+    }
   }
 
   getWindow(): BrowserWindow | null {
@@ -146,6 +167,34 @@ export class OrbWindowManager {
       orbWin.setSkipTaskbar(true);
       orbWin.showInactive();
       orbWin.setSkipTaskbar(true);
+      // Apply Always on Top AFTER the HWND is actually visible and taskbar style is set.
+      // Also reinforce at +1.5s / +4.5s / +10s to survive Windows reboot shell (explorer.exe) init.
+      this.reinforceAlwaysOnTop(true);
+      this.scheduleTopmostReinforce(1500, true);
+      this.scheduleTopmostReinforce(4500, true);
+      this.scheduleTopmostReinforce(10000, true);
+      this.syncTopmostWatchdog();
+    });
+
+    orbWin.on('show', () => {
+      this.scheduleTopmostReinforce(80, true);
+      this.syncTopmostWatchdog();
+    });
+
+    orbWin.on('restore', () => {
+      this.scheduleTopmostReinforce(80, true);
+    });
+
+    orbWin.on('hide', () => {
+      this.syncTopmostWatchdog();
+    });
+
+    orbWin.on('blur', () => {
+      // On Windows, losing focus (e.g. clicking another app or closing a popup menu)
+      // can drop Z-order behind other windows; re-assert topmost without stealing focus.
+      if (!this.contextMenuOpen && !this.isDragging) {
+        this.scheduleTopmostReinforce(140, false);
+      }
     });
 
     orbWin.on('close', (event) => {
@@ -157,11 +206,14 @@ export class OrbWindowManager {
 
     orbWin.on('closed', () => {
       this.orbWin = null;
+      this.stopTopmostWatchdog();
+      this.clearTopmostReinforceTimers();
     });
 
     void orbWin.loadFile(path.join(__dirname, '../renderer/orb/index.html'));
     this.orbWin = orbWin;
 
+    screen.on('display-added', this.handleDisplayChange);
     screen.on('display-metrics-changed', this.handleDisplayChange);
     screen.on('display-removed', this.handleDisplayChange);
 
@@ -275,9 +327,11 @@ export class OrbWindowManager {
         hudWin.setSkipTaskbar(true);
         hudWin.showInactive();
         hudWin.setSkipTaskbar(true);
-        hudWin.moveTop();
-        if (!isIsland) {
-          this.orbWin.moveTop();
+        if (isIsland) {
+          hudWin.setAlwaysOnTop(true, 'screen-saver', 1);
+          hudWin.moveTop();
+        } else {
+          this.reinforceAlwaysOnTop(true);
         }
       }
     });
@@ -321,13 +375,116 @@ export class OrbWindowManager {
 
   destroyListeners(): void {
     this.clearHudDestroyTimer();
+    this.stopTopmostWatchdog();
+    this.clearTopmostReinforceTimers();
+    screen.removeListener('display-added', this.handleDisplayChange);
     screen.removeListener('display-metrics-changed', this.handleDisplayChange);
     screen.removeListener('display-removed', this.handleDisplayChange);
   }
 
   private handleDisplayChange = (): void => {
     this.positionWindows();
+    this.scheduleTopmostReinforce(300, true);
   };
+
+  private clearTopmostReinforceTimers(): void {
+    for (const timer of this.topmostReinforceTimers) {
+      clearTimeout(timer);
+    }
+    this.topmostReinforceTimers.clear();
+  }
+
+  private stopTopmostWatchdog(): void {
+    if (this.topmostWatchdogTimer) {
+      clearInterval(this.topmostWatchdogTimer);
+      this.topmostWatchdogTimer = null;
+    }
+  }
+
+  private syncTopmostWatchdog(): void {
+    const settings = this.getSettings();
+    const orbWin = this.getWindow();
+    const shouldWatch =
+      process.platform !== 'darwin' &&
+      !this.isQuitting &&
+      settings.alwaysOnTop &&
+      Boolean(orbWin && orbWin.isVisible());
+
+    if (!shouldWatch) {
+      this.stopTopmostWatchdog();
+      return;
+    }
+
+    if (this.topmostWatchdogTimer) return;
+    // Lightweight 3-second self-healing guard for external Windows DWM Z-order drops
+    // (fullscreen exit, Win+D, Start Menu, Taskbar click, UAC, Explorer restart).
+    this.topmostWatchdogTimer = setInterval(() => {
+      if (this.isQuitting || this.isDragging || this.contextMenuOpen || this.screenLocked) {
+        return;
+      }
+      this.reinforceAlwaysOnTop(false);
+    }, 3000);
+  }
+
+  scheduleTopmostReinforce(delayMs = 120, forceToggle = false): void {
+    if (this.isQuitting) return;
+    const timer = setTimeout(() => {
+      this.topmostReinforceTimers.delete(timer);
+      this.reinforceAlwaysOnTop(forceToggle);
+    }, delayMs);
+    this.topmostReinforceTimers.add(timer);
+  }
+
+  /**
+   * Re-asserts Always on Top on visible Orb (and HUD) windows without stealing focus.
+   * When Windows DWM strips WS_EX_TOPMOST externally (or at startup before Explorer
+   * finishes initializing), forceToggle performs a synchronous false -> true cycle
+   * to bypass Chromium's cached Z-order state and issue a real Win32 SetWindowPos.
+   */
+  reinforceAlwaysOnTop(forceToggle = false): void {
+    if (this.isQuitting || this.isDragging || this.contextMenuOpen || this.screenLocked) {
+      return;
+    }
+    const settings = this.getSettings();
+    if (!settings.alwaysOnTop) return;
+
+    const orbWin = this.getWindow();
+    if (!orbWin || !orbWin.isVisible()) return;
+
+    const level = settings.alwaysOnTopLevel;
+    const hudWin = this.getHudWindow();
+    const isIsland = this.activeHudMode === 'dynamic-island';
+
+    if (hudWin && hudWin.isVisible()) {
+      if (isIsland) {
+        hudWin.setAlwaysOnTop(true, 'screen-saver', 1);
+        hudWin.moveTop();
+      } else {
+        this.assertWindowTopmost(hudWin, level, forceToggle);
+      }
+    }
+
+    this.assertWindowTopmost(orbWin, level, forceToggle);
+  }
+
+  private assertWindowTopmost(
+    win: BrowserWindow,
+    level: AlwaysOnTopLevel,
+    forceToggle: boolean,
+  ): void {
+    if (win.isDestroyed() || !win.isVisible()) return;
+    const lostTopmost = !win.isAlwaysOnTop();
+    if (forceToggle || lostTopmost) {
+      if (process.platform === 'win32' && forceToggle) {
+        win.setAlwaysOnTop(false);
+      }
+      win.setAlwaysOnTop(true, level);
+    }
+    if (process.platform === 'darwin') {
+      win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+    }
+    win.moveTop();
+  }
 
   private resolveInitialAnchor(settings: AppSettings): Rect {
     if (settings.orbX !== null && settings.orbY !== null) {
@@ -354,7 +511,13 @@ export class OrbWindowManager {
     level: AlwaysOnTopLevel,
   ): void {
     if (enabled) {
+      if (process.platform === 'win32' && win.isVisible()) {
+        win.setAlwaysOnTop(false);
+      }
       win.setAlwaysOnTop(true, level);
+      if (win.isVisible()) {
+        win.moveTop();
+      }
     } else {
       win.setAlwaysOnTop(false);
     }
@@ -378,6 +541,7 @@ export class OrbWindowManager {
         this.applyAlwaysOnTop(hudWin, settings.alwaysOnTop, settings.alwaysOnTopLevel);
       }
     }
+    this.syncTopmostWatchdog();
     this.positionWindows();
   }
 
@@ -395,7 +559,8 @@ export class OrbWindowManager {
     orbWin.setSkipTaskbar(true);
     orbWin.showInactive();
     orbWin.setSkipTaskbar(true);
-    orbWin.moveTop();
+    this.reinforceAlwaysOnTop(true);
+    this.syncTopmostWatchdog();
     if (this.hudVisible) {
       this.showHud();
     }
@@ -459,6 +624,7 @@ export class OrbWindowManager {
     const display = screen.getDisplayNearestPoint({ x: current.x, y: current.y });
     this.orbAnchor = clampOrbPosition(current.x, current.y, display.workArea);
     this.positionWindows();
+    this.reinforceAlwaysOnTop(true);
     this.callbacks.onPositionPersisted(this.orbAnchor.x, this.orbAnchor.y);
   }
 
@@ -512,9 +678,10 @@ export class OrbWindowManager {
       hudWin.setSkipTaskbar(true);
       hudWin.showInactive();
       hudWin.setSkipTaskbar(true);
-      hudWin.moveTop();
-      if (this.activeHudMode !== 'dynamic-island') {
-        this.getWindow()?.moveTop();
+      if (this.activeHudMode === 'dynamic-island') {
+        hudWin.moveTop();
+      } else {
+        this.reinforceAlwaysOnTop(true);
       }
     }
   }

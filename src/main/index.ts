@@ -613,7 +613,13 @@ function setupIpcHandlers(): void {
     const win = orbManager.getWindow();
     if (!win) return;
     const menu = Menu.buildFromTemplate(buildContextMenuTemplate());
-    menu.popup({ window: win });
+    orbManager.setContextMenuOpen(true);
+    menu.popup({
+      window: win,
+      callback: () => {
+        orbManager.setContextMenuOpen(false);
+      },
+    });
   });
 
   ipcMain.on(IPC_CHANNELS.ORB_DRAG_START, () => {
@@ -761,6 +767,9 @@ app.whenReady().then(async () => {
         dotWindowVisible = visible;
         syncDotPowerState();
         broadcastState();
+        if (!visible) {
+          orbManager.scheduleTopmostReinforce(120, true);
+        }
       },
       onWindowSizeChange: (width, height) => {
         settingsStore.update({ dotWindowSize: { width, height } });
@@ -819,15 +828,24 @@ app.whenReady().then(async () => {
     }, 10000);
   }
 
-  // Drop immediately into lowest power mode when user locks the screen or suspends PC
+  // Drop immediately into lowest power mode when user locks the screen or suspends PC,
+  // and re-assert Always on Top when DWM restores the desktop on unlock/wake.
   powerMonitor.on('lock-screen', () => {
+    orbManager.setScreenLocked(true);
     if (appState === 'IDLE' && !dotWindowVisible) {
       dotEngine.setPowerMode('idle');
     }
   });
+  powerMonitor.on('unlock-screen', () => {
+    orbManager.setScreenLocked(false);
+  });
   powerMonitor.on('suspend', () => {
+    orbManager.setScreenLocked(true);
     if (appState === 'IDLE' && !dotWindowVisible) {
       dotEngine.setPowerMode('idle');
     }
+  });
+  powerMonitor.on('resume', () => {
+    orbManager.setScreenLocked(false);
   });
 });
